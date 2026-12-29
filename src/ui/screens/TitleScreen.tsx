@@ -1,8 +1,6 @@
-import { useState } from 'react';
-import { Play, Sparkles, BookOpen, Shuffle, Layers } from 'lucide-react';
+import { Play, Sparkles, BookOpen, Shuffle } from 'lucide-react';
 import { useGameStore } from '../../game/store';
 import { soundEngine } from '../../audio/soundEngine';
-import type { GameMode } from '../../types/game';
 import { formatNumber } from '../../utils/format';
 import { TOTAL_PACKS } from '../../types/game';
 
@@ -15,12 +13,10 @@ export function TitleScreen() {
   const continueGame = useGameStore((s) => s.continueGame);
   const openCollectionFromClear = useGameStore((s) => s.openCollectionFromClear);
 
-  const [selectedMode, setSelectedMode] = useState<GameMode>('standard');
-
   const handleStart = () => {
     soundEngine.unlock();
     soundEngine.playPurchase();
-    startNewGame(selectedMode);
+    startNewGame('random');
   };
 
   const handleContinue = () => {
@@ -42,7 +38,7 @@ export function TitleScreen() {
         </div>
       </div>
 
-      {/* 中央ロゴ＆モード選択 */}
+      {/* 中央ロゴ */}
       <div className="w-full max-w-xl bg-white/92 backdrop-blur-md border-2 border-[#111315] shadow-[10px_10px_0px_rgba(17,19,21,0.9)] overflow-hidden">
         <div className="h-2.5 hazard-stripe w-full" />
 
@@ -61,54 +57,22 @@ export function TitleScreen() {
             <br className="hidden sm:block" />
             超ウルトラレアを発掘せよ。
             <br />
-            手動開封、売却、設備投資、そして極致のコレクションへ。
+            最初は自分の手で剥き、売却ボックスで資金を稼ぎ、
+            <br className="hidden sm:block" />
+            やがて巨大な自動ラインを築き上げろ。
           </p>
 
-          {/* モード選択 */}
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.playClick();
-                setSelectedMode('standard');
-              }}
-              className={`text-left p-3 border-2 transition cursor-pointer ${
-                selectedMode === 'standard'
-                  ? 'border-[#111315] bg-yellow-300/65 shadow-[3px_3px_0px_#111315]'
-                  : 'border-neutral-300 bg-white hover:border-neutral-500'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-[#111315]">
-                <Layers className="w-3.5 h-3.5" />
-                標準モード（推奨）
+          {/* 完全ランダム一本化バッジ */}
+          <div className="mt-4 p-3 bg-neutral-100 border-2 border-[#111315] flex items-center gap-2.5 text-xs">
+            <div className="shrink-0 w-8 h-8 bg-[#111315] text-yellow-400 flex items-center justify-center">
+              <Shuffle className="w-4 h-4" />
+            </div>
+            <div className="leading-snug text-neutral-700">
+              <div className="font-black text-[#111315]">完全ランダム封入（1 / 1,000,000）</div>
+              <div className="text-[11px]">
+                あたりパックは1〜100万パック目の完全ランダムな位置に1パックだけ封入されています。
               </div>
-              <div className="mt-1 text-[11px] text-neutral-700 leading-snug">
-                65万〜98.5万パック目に封入。手動→自動化のインフレを濃密に体験。
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.playClick();
-                setSelectedMode('random');
-              }}
-              className={`text-left p-3 border-2 transition cursor-pointer ${
-                selectedMode === 'random'
-                  ? 'border-[#111315] bg-sky-200/80 shadow-[3px_3px_0px_#111315]'
-                  : 'border-neutral-300 bg-white hover:border-neutral-500'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-[#111315]">
-                <Shuffle className="w-3.5 h-3.5" />
-                完全ランダムモード
-              </div>
-              <div className="mt-1 text-[11px] text-neutral-700 leading-snug">
-                1〜100万パック目の完全一様抽選。序盤に奇跡が起きるガチ仕様。
-              </div>
-            </button>
+            </div>
           </div>
 
           {/* アクションボタン */}

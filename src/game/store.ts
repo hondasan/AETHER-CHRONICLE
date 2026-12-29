@@ -69,6 +69,16 @@ function defaultSettings(): GameSettings {
   };
 }
 
+export interface SellPopupItem {
+  id: string;
+  amount: number;
+  isNew: boolean;
+  isFoil: boolean;
+  rarity: Rarity;
+  count: number;
+  createdAt: number;
+}
+
 export interface GameState {
   screen: ScreenMode;
   hasSavedGame: boolean;
@@ -104,19 +114,21 @@ export interface GameState {
   selectedCardIdForModal: number | null;
   selectedCardFoilForModal: boolean;
   toasts: ToastItem[];
+  sellPopups: SellPopupItem[];
   packProgressBuffer: number;
   lastSellPulse: { amount: number; rarity: Rarity; time: number } | null;
   autoPauseAlert: boolean;
 
   // アクション
   initFromStorage: () => void;
-  startNewGame: (mode: GameMode) => void;
+  startNewGame: (mode?: GameMode) => void;
   continueGame: () => void;
   openCollectionFromClear: () => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setActiveDrawer: (drawer: GameState['activeDrawer']) => void;
   openCardModal: (cardId: number | null, isFoil?: boolean) => void;
   dismissToast: (id: string) => void;
+  dismissSellPopup: (id: string) => void;
   updateSettings: (partial: Partial<GameSettings>) => void;
   toggleAutoProtectSR: () => void;
 
@@ -126,7 +138,7 @@ export interface GameState {
   finishManualRip: () => PulledCard[];
   toggleProtectCard: (uid: string) => void;
   sellCardFromHand: (uid: string) => number;
-  sellAllUnprotectedInHand: () => { count: number; earned: number };
+  sellAllUnprotectedInHand: () => { count: number; earned: number; isNewAny: boolean };
   clearHand: () => void;
 
   // OMEGA クライマックス & クリア
@@ -223,7 +235,7 @@ function loadRawSave(): SaveDataV1 | null {
 export const useGameStore = create<GameState>((set, get) => ({
   screen: 'title',
   hasSavedGame: false,
-  mode: 'standard',
+  mode: 'random',
   money: 0,
   totalEarnedMoney: 0,
   openedPacks: 0,
@@ -254,6 +266,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   selectedCardIdForModal: null,
   selectedCardFoilForModal: false,
   toasts: [],
+  sellPopups: [],
   packProgressBuffer: 0,
   lastSellPulse: null,
   autoPauseAlert: false,
@@ -297,7 +310,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
   },
 
-  startNewGame: (mode: GameMode) => {
+  startNewGame: (_mode?: GameMode) => {
+    const mode: GameMode = 'random';
     const rng = new SeededRng();
     const omegaPackIndex = createOmegaPackIndex(
       mode,
@@ -340,6 +354,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       manualPhase: 'idle',
       selectedCardIdForModal: null,
       toasts: [],
+      sellPopups: [],
       packProgressBuffer: 0,
       autoPauseAlert: false,
     });
@@ -373,6 +388,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   dismissToast: (id) =>
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+  dismissSellPopup: (id) =>
+    set((s) => ({ sellPopups: s.sellPopups.filter((p) => p.id !== id) })),
 
   updateSettings: (partial) => {
     set((s) => ({ settings: { ...s.settings, ...partial } }));
@@ -506,11 +524,11 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const combinedToasts = [...newToasts, ...s.toasts].slice(0, 6);
 
+    // 開封しただけではお金は増えない（売却ボックスに投げ入れて初めて換金＋初発見ボーナス入金）
+    void bonusGain;
     set({
       openedPacks: Math.min(TOTAL_PACKS, s.openedPacks + 1),
       manualOpenedPacks: s.manualOpenedPacks + 1,
-      money: s.money + bonusGain,
-      totalEarnedMoney: s.totalEarnedMoney + bonusGain,
       discovered: nextDisc,
       discoveredFoil: nextFoil,
       countsByCard: nextCounts,
@@ -546,9 +564,19 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!target || target.protected || target.cardId === OMEGA_CARD_ID) return 0;
 
     const def = getCardById(target.cardId);
-    const earned = target.sellPrice;
+    const earned = target.sellPrice + target.firstDiscoveryBonus;
     const remaining = s.currentHand.filter((c) => c.uid !== uid);
     const nextPhase = remaining.length === 0 ? 'idle' : s.manualPhase;
+
+    const popup: SellPopupItem = {
+      id: `sp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      amount: earned,
+      isNew: target.isNew,
+      isFoil: target.isFoil,
+      rarity: def.rarity,
+      count: 1,
+      createdAt: Date.now(),
+    };
 
     set({
       currentHand: remaining,
@@ -556,6 +584,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       money: s.money + earned,
       totalEarnedMoney: s.totalEarnedMoney + earned,
       lastSellPulse: { amount: earned, rarity: def.rarity, time: performance.now() },
+      sellPopups: [...s.sellPopups.slice(-5), popup],
     });
     return earned;
   },
@@ -564,6 +593,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const s = get();
     let count = 0;
     let earned = 0;
+    let isNewAny = false;
+    let isFoilAny = false;
     let bestRarity: Rarity = 'C';
     const order: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC', 'OMEGA'];
 
@@ -577,20 +608,39 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (order.indexOf(def.rarity) > order.indexOf(bestRarity)) {
         bestRarity = def.rarity;
       }
+      if (c.isNew) isNewAny = true;
+      if (c.isFoil) isFoilAny = true;
       count++;
-      earned += c.sellPrice;
+      earned += c.sellPrice + c.firstDiscoveryBonus;
     }
 
     // 全部保護済みの場合は手札から外して図鑑にしまう（次パックへ進めるように）
     const nextHand = count === 0 ? [] : kept.filter((c) => c.cardId === OMEGA_CARD_ID);
+    const nextPopups =
+      earned > 0
+        ? [
+            ...s.sellPopups.slice(-5),
+            {
+              id: `sp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              amount: earned,
+              isNew: isNewAny,
+              isFoil: isFoilAny,
+              rarity: bestRarity,
+              count,
+              createdAt: Date.now(),
+            },
+          ]
+        : s.sellPopups;
+
     set({
       currentHand: nextHand,
       manualPhase: nextHand.length === 0 ? 'idle' : s.manualPhase,
       money: s.money + earned,
       totalEarnedMoney: s.totalEarnedMoney + earned,
       lastSellPulse: earned > 0 ? { amount: earned, rarity: bestRarity, time: performance.now() } : s.lastSellPulse,
+      sellPopups: nextPopups,
     });
-    return { count, earned };
+    return { count, earned, isNewAny };
   },
 
   clearHand: () =>

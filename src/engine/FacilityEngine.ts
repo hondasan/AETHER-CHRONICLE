@@ -114,10 +114,10 @@ export class FacilityEngine {
             soundEngine.playRarityChime(best);
           }
         },
-        onCardSold: (pulled) => {
+        onCardSold: (pulled, _isBulk, earned) => {
           const r = getCardById(pulled.cardId).rarity;
-          this.sellBox.pulseSell(pulled.sellPrice, r === 'SR' || r === 'SSR' || r === 'UR' || r === 'SEC');
-          soundEngine.playSellBoxAccept(pulled.sellPrice);
+          this.sellBox.pulseSell(earned, r === 'SR' || r === 'SSR' || r === 'UR' || r === 'SEC');
+          soundEngine.playSellBoxAccept(earned);
         },
         onProtectToggled: () => soundEngine.playClick(),
         onOmegaRevealComplete: () => useGameStore.getState().completeOmegaEnding(),
@@ -340,6 +340,7 @@ export class FacilityEngine {
     this.automation.update(this.elapsed, s.omegaPending || s.cleared);
 
     this.particles.update(dt);
+    this.manualRig.syncProtectedFromStore(s.currentHand);
     this.manualRig.update(dt, this.elapsed);
 
     // 5秒ごとに自動セーブ

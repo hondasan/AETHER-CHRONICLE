@@ -32,7 +32,7 @@ interface FlyingCard {
 export interface ManualOpenCallbacks {
   onPackGrabbed: () => void;
   onPackRipped: (cards: PulledCard[]) => void;
-  onCardSold: (pulled: PulledCard, isBulk: boolean) => void;
+  onCardSold: (pulled: PulledCard, isBulk: boolean, earned: number) => void;
   onProtectToggled: (uid: string) => void;
   onOmegaRevealComplete: () => void;
   onRequestRipData: () => PulledCard[];
@@ -249,6 +249,37 @@ export class ManualOpenRig {
     return true;
   }
 
+  /** HUD側からの保護ロック変更を3Dリグへ同期 */
+  public syncProtectedFromStore(hand: PulledCard[]) {
+    if (this.mode !== 'revealed') return;
+    const protMap = new Map(hand.map((c) => [c.uid, c.protected]));
+    for (const h of this.handMeshes) {
+      const p = protMap.get(h.pulled.uid);
+      if (typeof p === 'boolean') {
+        h.pulled.protected = p;
+      }
+    }
+  }
+
+  /** 先頭の未保護カード1枚を売却ボックスへ放物線投擲 */
+  public triggerSellOne(): number {
+    if (this.mode !== 'revealed') return 0;
+    const targetCard = this.handMeshes.find(
+      (h) => !h.pulled.protected && h.pulled.cardId !== OMEGA_CARD_ID
+    );
+    if (!targetCard) return 0;
+    const soldAmount = this.cb.onSellCardData(targetCard.pulled.uid);
+    if (soldAmount > 0) {
+      this.launchCardToSellBox(targetCard, this.sellTargetProvider(), false, soldAmount);
+      this.handMeshes = this.handMeshes.filter((h) => h !== targetCard);
+      this.layoutHandTargets();
+      if (this.handMeshes.length === 0) {
+        this.mode = 'idle';
+      }
+    }
+    return soldAmount;
+  }
+
   /** クイック一括売却ボタンから全非保護カードを放物線投擲 */
   public triggerSellAll(): { count: number; earned: number } {
     if (this.mode !== 'revealed') return { count: 0, earned: 0 };
@@ -261,7 +292,7 @@ export class ManualOpenRig {
         remaining.push(h);
         continue;
       }
-      this.launchCardToSellBox(h, target, true);
+      this.launchCardToSellBox(h, target, true, h.pulled.sellPrice + h.pulled.firstDiscoveryBonus);
     }
     this.handMeshes = remaining;
     if (this.handMeshes.length === 0) {
@@ -317,10 +348,14 @@ export class ManualOpenRig {
           return true;
         }
       }
-      // 売却ボックスをクリックしたらまとめ投げ
+      // 売却ボックスをクリックしたら、まとめ投げ解放時は一括、未解放時は1枚ずつ投擲！
       const boxHits = this.raycaster.intersectObject(sellBoxHit, false);
-      if (boxHits.length > 0 && this.cb.canBulkFlick()) {
-        this.triggerSellAll();
+      if (boxHits.length > 0) {
+        if (this.cb.canBulkFlick()) {
+          this.triggerSellAll();
+        } else {
+          this.triggerSellOne();
+        }
         return true;
       }
     }
@@ -425,7 +460,7 @@ export class ManualOpenRig {
         } else {
           const soldAmount = this.cb.onSellCardData(card.pulled.uid);
           if (soldAmount > 0) {
-            this.launchCardToSellBox(card, this.sellTargetProvider(), false);
+            this.launchCardToSellBox(card, this.sellTargetProvider(), false, soldAmount);
             this.handMeshes = this.handMeshes.filter((h) => h !== card);
             this.layoutHandTargets();
             if (this.handMeshes.length === 0) {
@@ -570,7 +605,7 @@ export class ManualOpenRig {
     });
   }
 
-  private launchCardToSellBox(h: HandCardMesh, target: THREE.Vector3, isBulk: boolean) {
+  private launchCardToSellBox(h: HandCardMesh, target: THREE.Vector3, isBulk: boolean, earnedAmount: number) {
     const start = h.group.position.clone();
     const ctrl = start
       .clone()
@@ -590,7 +625,7 @@ export class ManualOpenRig {
         const r = getCardById(h.pulled.cardId).rarity;
         const col = r === 'SSR' || r === 'UR' || r === 'SEC' ? 0xfacc15 : 0x4ade80;
         this.cb.onPlayBurst(target, isBulk ? 6 : 10, col, 1.8);
-        this.cb.onCardSold(h.pulled, isBulk);
+        this.cb.onCardSold(h.pulled, isBulk, earnedAmount);
       },
     });
   }

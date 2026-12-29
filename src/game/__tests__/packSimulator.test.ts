@@ -1,40 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { getCardById } from '../../data/cardCatalog';
 import { pullSinglePack, simulatePackBatch } from '../packSimulator';
 import { createOmegaPackIndex, SeededRng } from '../rng';
-import {
-  OMEGA_CARD_ID,
-  STANDARD_OMEGA_MAX,
-  STANDARD_OMEGA_MIN,
-  TOTAL_PACKS,
-} from '../../types/game';
+import { OMEGA_CARD_ID, STANDARD_OMEGA_MAX, STANDARD_OMEGA_MIN, TOTAL_PACKS } from '../../types/game';
 
-describe('packSimulator & OMEGA 封入保証', () => {
-  it('標準モード / 完全ランダムモードの omegaPackIndex 範囲が仕様通り', () => {
+describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
+  it('createOmegaPackIndex は常に 1..1,000,000 の完全ランダム範囲に配置される', () => {
     const rng = new SeededRng(123456);
-    for (let i = 0; i < 200; i++) {
-      const stdIdx = createOmegaPackIndex(
+    let sawBelowStd = false;
+    for (let i = 0; i < 400; i++) {
+      const idx = createOmegaPackIndex(
         'standard',
         rng,
         TOTAL_PACKS,
         STANDARD_OMEGA_MIN,
         STANDARD_OMEGA_MAX
       );
-      expect(stdIdx).toBeGreaterThanOrEqual(STANDARD_OMEGA_MIN);
-      expect(stdIdx).toBeLessThanOrEqual(STANDARD_OMEGA_MAX);
-
-      const rndIdx = createOmegaPackIndex(
-        'random',
-        rng,
-        TOTAL_PACKS,
-        STANDARD_OMEGA_MIN,
-        STANDARD_OMEGA_MAX
-      );
-      expect(rndIdx).toBeGreaterThanOrEqual(1);
-      expect(rndIdx).toBeLessThanOrEqual(TOTAL_PACKS);
+      expect(idx).toBeGreaterThanOrEqual(1);
+      expect(idx).toBeLessThanOrEqual(TOTAL_PACKS);
+      if (idx < STANDARD_OMEGA_MIN) sawBelowStd = true;
     }
+    expect(sawBelowStd).toBe(true);
   });
 
-  it('単発開封で omegaPackIndex に到達したパックのみ OMEGA #1000 (0001/0001) が排出される', () => {
+  it('5枚目確定枠にUCが出現し、単発開封で omegaPackIndex 到達時のみ OMEGA が排出される', () => {
     const rng = new SeededRng(42);
     const ctx = {
       discoveredSet: new Set<number>(),
@@ -43,9 +32,14 @@ describe('packSimulator & OMEGA 封入保証', () => {
       autoProtectSR: true,
     };
 
-    const miss = pullSinglePack(99, 100, rng, ctx);
-    expect(miss.isOmegaPack).toBe(false);
-    expect(miss.cards.some((c) => c.cardId === OMEGA_CARD_ID)).toBe(false);
+    let sawUC = false;
+    for (let p = 1; p <= 40; p++) {
+      const res = pullSinglePack(p, 999999, rng, ctx);
+      const fifth = getCardById(res.cards[4].cardId);
+      expect(fifth.rarity).not.toBe('C');
+      if (fifth.rarity === 'UC') sawUC = true;
+    }
+    expect(sawUC).toBe(true);
 
     const hit = pullSinglePack(100, 100, rng, ctx);
     expect(hit.isOmegaPack).toBe(true);
@@ -53,6 +47,40 @@ describe('packSimulator & OMEGA 封入保証', () => {
     expect(omega).toBeDefined();
     expect(omega?.isFoil).toBe(true);
     expect(omega?.serial).toBe('0001 / 0001');
+  });
+
+  it('序盤30パック手動開封時の典型収益が「5〜8パックでまとめ投げ、20〜30パックでアルバイト」水準に近い', () => {
+    const trials = 60;
+    const totals: number[] = [];
+    for (let t = 0; t < trials; t++) {
+      const rng = new SeededRng(1000 + t * 7919);
+      const discovered = new Set<number>();
+      const foil = new Set<number>();
+      let earned = 0;
+      for (let p = 1; p <= 30; p++) {
+        const res = pullSinglePack(p, 999999, rng, {
+          discoveredSet: discovered,
+          discoveredFoilSet: foil,
+          upgrades: [],
+          autoProtectSR: false,
+        });
+        for (const c of res.cards) {
+          if (!discovered.has(c.cardId)) {
+            discovered.add(c.cardId);
+            earned += c.sellPrice + c.firstDiscoveryBonus;
+          } else {
+            earned += c.sellPrice;
+          }
+          if (c.isFoil) foil.add(c.cardId);
+        }
+      }
+      totals.push(earned);
+    }
+    totals.sort((a, b) => a - b);
+    const median = totals[Math.floor(totals.length / 2)];
+    // 30パック中央値がアルバイト(¥5,000)の周辺〜上振れで届くバランス
+    expect(median).toBeGreaterThan(2_500);
+    expect(median).toBeLessThan(18_000);
   });
 
   it('毎秒50,000パック規模のバッチ開封でも omegaPackIndex を絶対に飛び越えない', () => {

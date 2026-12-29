@@ -9,7 +9,7 @@ import {
 import { SeededRng } from './rng';
 
 const NORMAL_RARITIES: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC'];
-const HIGH_SLOT_RARITIES: Rarity[] = ['R', 'SR', 'SSR', 'UR', 'SEC'];
+const HIGH_SLOT_RARITIES: Rarity[] = ['UC', 'R', 'SR', 'SSR', 'UR', 'SEC'];
 
 const NORMAL_WEIGHT_TOTAL = NORMAL_RARITIES.reduce(
   (sum, r) => sum + RARITY_META[r].dropWeight,

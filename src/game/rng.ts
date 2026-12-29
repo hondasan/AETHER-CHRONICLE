@@ -32,14 +32,12 @@ export class SeededRng {
 }
 
 export function createOmegaPackIndex(
-  mode: 'standard' | 'random',
+  _mode: 'standard' | 'random',
   rng: SeededRng,
   totalPacks: number,
-  standardMin: number,
-  standardMax: number
+  _standardMin: number,
+  _standardMax: number
 ): number {
-  if (mode === 'standard') {
-    return rng.int(standardMin, Math.min(standardMax, totalPacks));
-  }
+  // 完全ランダム一本化（1〜1,000,000パック目のどこか1パックに封入）
   return rng.int(1, totalPacks);
 }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   ShoppingCart,
   BookOpen,
@@ -10,9 +11,14 @@ import {
   Send,
   AlertTriangle,
   Award,
+  Lock,
+  Sparkles,
+  Archive,
 } from 'lucide-react';
+import { getCardById } from '../../data/cardCatalog';
 import { getManualGrabCount, getTotalPacksPerSecond } from '../../game/economy';
 import { useGameStore } from '../../game/store';
+import { RARITY_META } from '../../types/card';
 import { TOTAL_PACKS, type CameraPreset } from '../../types/game';
 import { formatNumber, formatRate, formatYenCompact } from '../../utils/format';
 import { soundEngine } from '../../audio/soundEngine';
@@ -30,6 +36,9 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const discoveredCount = useGameStore((s) => s.discovered.length);
   const manualPhase = useGameStore((s) => s.manualPhase);
   const currentHand = useGameStore((s) => s.currentHand);
+  const sellPopups = useGameStore((s) => s.sellPopups);
+  const dismissSellPopup = useGameStore((s) => s.dismissSellPopup);
+  const toggleProtectCard = useGameStore((s) => s.toggleProtectCard);
   const omegaPending = useGameStore((s) => s.omegaPending);
   const cleared = useGameStore((s) => s.cleared);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
@@ -42,10 +51,29 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const debugJumpNearOmega = useGameStore((s) => s.debugJumpNearOmega);
   const debugSetRemaining = useGameStore((s) => s.debugSetRemaining);
 
+  // 古い売却ポップアップを自動消去
+  useEffect(() => {
+    if (sellPopups.length === 0) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const s = useGameStore.getState();
+      s.sellPopups.forEach((p) => {
+        if (now - p.createdAt > 1350) {
+          dismissSellPopup(p.id);
+        }
+      });
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [sellPopups.length, dismissSellPopup]);
+
   const remaining = Math.max(0, TOTAL_PACKS - openedPacks);
   const rate = omegaPending ? 0 : getTotalPacksPerSecond(machines, upgrades);
   const grabCount = getManualGrabCount(upgrades);
+  const hasBulkFlick = upgrades.includes('bulk_flick');
   const hasQuickSell = upgrades.includes('quick_sell_all');
+  const allProtected =
+    currentHand.length > 0 && currentHand.every((c) => c.protected);
+
   const isDebug =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('debug') === '1';
@@ -65,7 +93,13 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   } else if (manualPhase === 'holding') {
     hintText = 'パック上部を左右スワイプ（またはタップ）でビリッと開封！';
   } else if (manualPhase === 'revealed') {
-    hintText = 'カードを右下へフリックして売却ボックスへ投擲 / タップで保護';
+    if (allProtected) {
+      hintText = 'すべて保護済みです。下のボタンで図鑑にしまってください';
+    } else if (hasBulkFlick) {
+      hintText = '大きく右下へフリック（または売却ボックスタップ）でまとめて換金！';
+    } else {
+      hintText = 'カードを右下へフリック（または売却ボックスタップ）で1枚ずつ換金！';
+    }
   } else if (openedPacks < 15 && cameraPreset === 'work') {
     hintText = '中央のパック山をタップ（または下のボタン）して開封開始';
   }
@@ -79,9 +113,9 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           <div className="pointer-events-auto bg-[#111315]/92 text-white border-2 border-[#111315] px-2.5 sm:px-3.5 py-1.5 backdrop-blur-sm shadow flex items-center gap-3 sm:gap-5">
             <div>
               <div className="text-[9px] font-mono-tech text-yellow-400 tracking-wider leading-none">
-                FUNDS
+                所持金 / FUNDS
               </div>
-              <div className="text-sm sm:text-lg font-mono-tech font-bold text-white leading-tight mt-0.5">
+              <div className="text-sm sm:text-lg font-black text-white leading-tight mt-0.5 whitespace-nowrap">
                 {formatYenCompact(money)}
               </div>
             </div>
@@ -97,7 +131,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           </div>
 
           {/* 残パック数 */}
-          <div className="pointer-events-auto bg-white/92 text-[#111315] border-2 border-[#111315] px-2.5 sm:px-4 py-1.5 backdrop-blur-sm shadow flex flex-col justify-center min-w-[130px] sm:min-w-[230px]">
+          <div className="pointer-events-auto bg-white/92 text-[#111315] border-2 border-[#111315] px-2.5 sm:px-4 py-1.5 backdrop-blur-sm shadow flex flex-col justify-center min-w-[125px] sm:min-w-[230px]">
             <div className="flex items-center justify-between gap-2 text-[9px] font-mono-tech font-bold text-neutral-600 leading-none">
               <span>REMAINING</span>
               <span>{((openedPacks / TOTAL_PACKS) * 100).toFixed(2)}%</span>
@@ -144,16 +178,54 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
         )}
       </div>
 
+      {/* 売却ボックス付近フローティング金額ポップアップ */}
+      {sellPopups.length > 0 && (
+        <div className="fixed bottom-40 sm:bottom-48 right-6 sm:right-24 z-30 pointer-events-none flex flex-col items-end gap-1">
+          {sellPopups.map((p) => {
+            const isBig = p.rarity === 'SR' || p.rarity === 'SSR' || p.rarity === 'UR' || p.rarity === 'SEC';
+            return (
+              <div
+                key={p.id}
+                className={`animate-popup-float font-black px-2.5 py-1 border-2 border-[#111315] shadow-[3px_3px_0px_#111315] flex items-center gap-1.5 whitespace-nowrap ${
+                  isBig
+                    ? 'bg-yellow-300 text-[#111315] text-base sm:text-lg'
+                    : 'bg-emerald-400 text-[#111315] text-sm sm:text-base'
+                }`}
+              >
+                <span>+{formatYenCompact(p.amount)}</span>
+                {p.count > 1 && (
+                  <span className="text-[10px] font-mono-tech bg-[#111315] text-white px-1 py-0.5 leading-none">
+                    {p.count}枚
+                  </span>
+                )}
+                {p.isNew && (
+                  <span className="text-[10px] font-black bg-rose-500 text-white px-1 py-0.5 leading-none">
+                    NEW +50%
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* 検証用デバッグバー (?debug=1 時のみ表示) */}
       {isDebug && (
         <div className="fixed top-20 left-2 z-30 bg-black/85 text-white p-2 text-[10px] font-mono-tech border border-yellow-400 flex flex-col gap-1 pointer-events-auto">
           <div className="text-yellow-400 font-bold">DEBUG</div>
           <button
             type="button"
-            onClick={() => debugAddMoney(10_000_000)}
+            onClick={() => debugAddMoney(100_000)}
             className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
           >
-            +¥10M
+            +¥10万
+          </button>
+          <button
+            type="button"
+            onClick={() => debugAddMoney(1_000_000_000)}
+            className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
+          >
+            +¥10億
           </button>
           <button
             type="button"
@@ -172,16 +244,67 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
         </div>
       )}
 
-      {/* 下部コンテキスト操作ガイド & アクションバー */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 pb-safe px-2 sm:px-4 pointer-events-none flex flex-col items-center gap-2">
+      {/* 下部コンテキスト操作ガイド & 査定チップ & アクションバー */}
+      <div className="fixed bottom-0 left-0 right-0 z-20 pb-safe px-2 sm:px-4 pointer-events-none flex flex-col items-center gap-1.5 sm:gap-2">
+        {/* 展開カード査定チップバー（カードごとの価値・NEW+50%・保護ロックが一目でわかる） */}
+        {activeDrawer === 'none' && manualPhase === 'revealed' && currentHand.length > 0 && (
+          <div className="w-full max-w-3xl grid grid-cols-5 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1 sm:gap-1.5 pb-0.5 pointer-events-auto">
+            {currentHand.map((card) => {
+              const def = getCardById(card.cardId);
+              const meta = RARITY_META[def.rarity];
+              const totalVal = card.sellPrice + card.firstDiscoveryBonus;
+              return (
+                <button
+                  key={card.uid}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.unlock();
+                    soundEngine.playClick();
+                    toggleProtectCard(card.uid);
+                  }}
+                  className={`min-w-0 px-1.5 sm:px-2 py-1 border-2 text-left transition cursor-pointer sm:min-w-[108px] sm:max-w-[132px] shadow-sm ${
+                    card.protected
+                      ? 'bg-emerald-50 border-emerald-600'
+                      : 'bg-white/95 border-[#111315] hover:bg-yellow-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-0.5">
+                    <span
+                      className="px-1 text-[8px] sm:text-[9px] font-mono-tech font-black leading-tight rounded-sm shrink-0"
+                      style={{ backgroundColor: meta.bgColor, color: meta.color }}
+                    >
+                      {meta.label}
+                    </span>
+                    <div className="flex items-center gap-0.5 min-w-0">
+                      {card.isFoil && <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />}
+                      {card.isNew && (
+                        <span className="text-[7px] sm:text-[8px] font-black bg-rose-500 text-white px-0.5 leading-tight shrink-0">
+                          N
+                        </span>
+                      )}
+                      {card.protected && <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-700 shrink-0" />}
+                    </div>
+                  </div>
+                  <div className="text-[8px] sm:text-[9px] font-bold text-neutral-700 truncate mt-0.5">
+                    {def.nameJa}
+                  </div>
+                  <div className="text-[10px] sm:text-[11px] font-black text-[#111315] leading-tight truncate">
+                    {formatYenCompact(totalVal)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* ガイドピル */}
         {hintText && activeDrawer === 'none' && (
-          <div className="bg-[#111315]/86 text-yellow-300 border border-yellow-400/70 px-3 py-1 text-[11px] sm:text-xs font-bold backdrop-blur-sm shadow text-center">
+          <div className="bg-[#111315]/88 text-yellow-300 border border-yellow-400/70 px-3 py-1 text-[10px] sm:text-xs font-bold backdrop-blur-sm shadow text-center">
             {hintText}
           </div>
         )}
 
-        {/* 手動アクション（ワンタップパック取得 / 一括売却） */}
+        {/* 手動アクション（ワンタップパック取得 / 段階解放された一括売却） */}
         {activeDrawer === 'none' && !cleared && (
           <div className="flex items-center gap-2 pointer-events-auto">
             {manualPhase === 'idle' && remaining > 0 && (cameraPreset === 'work' || cameraPreset === 'omega') && (
@@ -195,18 +318,19 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               </button>
             )}
 
-            {manualPhase === 'revealed' && currentHand.length > 0 && (
+            {/* 一括売却ボタンは「クイック一括売却スイッチ」解放後のみ表示（全部保護時は進行用ボタンを表示） */}
+            {manualPhase === 'revealed' && currentHand.length > 0 && (hasQuickSell || allProtected) && (
               <button
                 type="button"
                 onClick={onSellAll}
                 className={`px-4 py-2.5 font-black text-xs sm:text-sm border-2 border-[#111315] shadow-[3px_3px_0px_#111315] flex items-center gap-2 cursor-pointer transition active:translate-y-0.5 ${
-                  hasQuickSell
-                    ? 'bg-emerald-400 hover:bg-emerald-300 text-[#111315]'
-                    : 'bg-white hover:bg-neutral-100 text-[#111315]'
+                  allProtected
+                    ? 'bg-sky-300 hover:bg-sky-200 text-[#111315]'
+                    : 'bg-emerald-400 hover:bg-emerald-300 text-[#111315]'
                 }`}
               >
-                <Send className="w-4 h-4" />
-                {hasQuickSell ? '一括で売却ボックスへ' : '残りを売却ボックスへ'}
+                {allProtected ? <Archive className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                {allProtected ? '保護カードを図鑑にしまう' : '一括で売却ボックスへ'}
               </button>
             )}
           </div>

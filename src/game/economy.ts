@@ -3,7 +3,7 @@ import { MACHINE_MAP } from '../data/upgrades';
 import { RARITY_META, type Rarity } from '../types/card';
 
 export const FOIL_PRICE_MULTIPLIER = 3.0;
-export const FIRST_DISCOVERY_BONUS_MULTIPLIER = 5.0;
+export const FIRST_DISCOVERY_BONUS_MULTIPLIER = 0.5; // 初発見ボーナスは売却時に +50%
 export const MAX_DEX_BONUS = 2.0; // コンプで +200% (合計3倍)
 
 export function getMachineCost(id: MachineId, ownedCount: number): number {

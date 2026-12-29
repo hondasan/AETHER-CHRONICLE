@@ -22,8 +22,8 @@ export class SellBox {
   private lastDisplayUpdate = 0;
 
   constructor() {
-    this.group.position.set(2.15, 0, 3.05);
-    this.group.rotation.y = -0.52;
+    this.group.position.set(1.88, 0, 2.95);
+    this.group.rotation.y = -0.58;
 
     const steelTex = createStainlessTexture();
     const steelMat = new THREE.MeshStandardMaterial({
@@ -146,7 +146,7 @@ export class SellBox {
     ctx.fillText('TOTAL BUYBACK', 256, 86);
 
     ctx.fillStyle = '#4ade80';
-    ctx.font = '700 58px "JetBrains Mono", monospace';
+    ctx.font = '700 54px "Noto Sans JP", "JetBrains Mono", sans-serif';
     ctx.fillText(formatYenCompact(totalEarned), 256, 146);
 
     ctx.fillStyle = this.flashTimer > 0 ? '#fef08a' : '#38bdf8';

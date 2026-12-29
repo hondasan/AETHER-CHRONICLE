@@ -1,17 +1,46 @@
-export function formatYen(amount: number): string {
-  const rounded = Math.floor(amount);
-  if (rounded >= 100_000_000_000) {
-    return `¥${(rounded / 100_000_000).toFixed(1)}億`;
+function trimDecimal(val: number, digits = 2): string {
+  return val
+    .toFixed(digits)
+    .replace(/\.0+$/, '')
+    .replace(/(\.\d*?)0+$/, '$1');
+}
+
+function formatJapaneseUnit(amount: number, manThreshold: number): string {
+  const n = Math.floor(Math.max(0, amount));
+  if (n >= 10_000_000_000_000_000) {
+    // 1京以上
+    const v = n / 10_000_000_000_000_000;
+    return `¥${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}京`;
   }
-  return `¥${rounded.toLocaleString('ja-JP')}`;
+  if (n >= 1_000_000_000_000) {
+    // 1兆以上
+    const v = n / 1_000_000_000_000;
+    return `¥${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}兆`;
+  }
+  if (n >= 100_000_000) {
+    // 1億以上
+    const v = n / 100_000_000;
+    return `¥${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}億`;
+  }
+  if (n >= manThreshold) {
+    // 万単位（小学生でもインフレが直感的にわかる）
+    const v = n / 10_000;
+    if (v >= 100) {
+      return `¥${Math.floor(v).toLocaleString('ja-JP')}万`;
+    }
+    return `¥${trimDecimal(v, v >= 10 ? 1 : 2)}万`;
+  }
+  return `¥${n.toLocaleString('ja-JP')}`;
+}
+
+export function formatYen(amount: number): string {
+  // 100万円未満は「¥5,000」「¥60,000」「¥720,000」でリアルな金銭感覚を保持
+  return formatJapaneseUnit(amount, 1_000_000);
 }
 
 export function formatYenCompact(amount: number): string {
-  const n = Math.floor(amount);
-  if (n >= 1_000_000_000) return `¥${(n / 1_000_000_000).toFixed(2)}B`;
-  if (n >= 1_000_000) return `¥${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 10_000) return `¥${(n / 1_000).toFixed(1)}K`;
-  return `¥${n.toLocaleString('ja-JP')}`;
+  // HUD上部・液晶・ポップアップは1万円以上から「万・億・兆・京」で分かりやすく表示
+  return formatJapaneseUnit(amount, 10_000);
 }
 
 export function formatNumber(n: number): string {
