@@ -1,0 +1,72 @@
+import { useEffect, useRef } from 'react';
+import { FacilityEngine } from './engine/FacilityEngine';
+import { useGameStore } from './game/store';
+import { Card3DModal } from './ui/components/Card3DModal';
+import { ToastFeed } from './ui/components/ToastFeed';
+import { VirtualJoystick } from './ui/components/VirtualJoystick';
+import { CollectionModal } from './ui/screens/CollectionModal';
+import { EndingScreen } from './ui/screens/EndingScreen';
+import { GameHUD } from './ui/screens/GameHUD';
+import { SettingsModal } from './ui/screens/SettingsModal';
+import { ShopDrawer } from './ui/screens/ShopDrawer';
+import { TitleScreen } from './ui/screens/TitleScreen';
+
+export function App() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<FacilityEngine | null>(null);
+
+  const screen = useGameStore((s) => s.screen);
+  const cameraPreset = useGameStore((s) => s.cameraPreset);
+  const initFromStorage = useGameStore((s) => s.initFromStorage);
+
+  useEffect(() => {
+    initFromStorage();
+  }, [initFromStorage]);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const engine = new FacilityEngine(containerRef.current);
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-[#ececeb]">
+      {/* 3D白い地下倉庫ライブキャンバス */}
+      <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+
+      {/* タイトル画面 */}
+      {screen === 'title' && <TitleScreen />}
+
+      {/* プレイ中 HUD & モーダル */}
+      {screen === 'playing' && (
+        <>
+          <GameHUD
+            onGrabPack={() => engineRef.current?.triggerGrabPack()}
+            onSellAll={() => engineRef.current?.triggerSellAll()}
+          />
+          <ToastFeed />
+          {cameraPreset === 'explore' && (
+            <VirtualJoystick
+              onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
+            />
+          )}
+          <ShopDrawer />
+          <CollectionModal />
+          <SettingsModal />
+        </>
+      )}
+
+      {/* クリア証明書＆3D鑑賞エンディング */}
+      {screen === 'cleared' && <EndingScreen />}
+
+      {/* カード360度3D詳細モーダル（共通） */}
+      <Card3DModal />
+    </div>
+  );
+}
+
+export default App;
