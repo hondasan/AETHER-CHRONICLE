@@ -1,4 +1,4 @@
-export type Rarity = 'C' | 'UC' | 'R' | 'SR' | 'SSR' | 'UR' | 'SEC' | 'OMEGA';
+export type Rarity = 'C' | 'UC' | 'R' | 'SR' | 'SSR' | 'UR' | 'LR' | 'SEC' | 'OMEGA';
 
 export type Attribute = 'ABYSS' | 'LUMINA' | 'MACHINA' | 'CALAMITY' | 'ASTRAL';
 
@@ -19,8 +19,9 @@ export interface CardArtStyle {
 }
 
 export interface CardDefinition {
-  id: number; // 1 .. 1000
-  code: string; // AC01-0001 .. AC01-1000
+  id: number; // 1 .. 10000
+  chapter: number; // 1 .. 10
+  code: string; // S01-0001 .. S10-1000
   nameJa: string;
   nameEn: string;
   rarity: Rarity;
@@ -49,7 +50,25 @@ export interface PulledCard {
   serial?: string;
 }
 
-export const RARITY_ORDER: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC', 'OMEGA'];
+export const CHAPTER_META: Array<{
+  chapter: number;
+  code: string;
+  nameJa: string;
+  nameEn: string;
+}> = [
+  { chapter: 1, code: 'S01', nameJa: '創世の回廊', nameEn: 'GENESIS CORRIDOR' },
+  { chapter: 2, code: 'S02', nameJa: '深淵の鐘楼', nameEn: 'ABYSSAL BELFRY' },
+  { chapter: 3, code: 'S03', nameJa: '白亜の天蓋', nameEn: 'ALABASTER CANOPY' },
+  { chapter: 4, code: 'S04', nameJa: '歯車都市', nameEn: 'CLOCKWORK CITADEL' },
+  { chapter: 5, code: 'S05', nameJa: '灰燼の火口', nameEn: 'CINDER CALDERA' },
+  { chapter: 6, code: 'S06', nameJa: '星暦の観測塔', nameEn: 'ASTRAL OBSERVATORY' },
+  { chapter: 7, code: 'S07', nameJa: '鏡界の書庫', nameEn: 'MIRRORED ARCHIVE' },
+  { chapter: 8, code: 'S08', nameJa: '軌道防衛圏', nameEn: 'ORBITAL PERIMETER' },
+  { chapter: 9, code: 'S09', nameJa: '紅蝕の戦場', nameEn: 'CRIMSON ECLIPSE' },
+  { chapter: 10, code: 'S10', nameJa: '終焉と原典', nameEn: 'OMEGA CODEX' },
+];
+
+export const RARITY_ORDER: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC', 'OMEGA'];
 
 export const RARITY_TIER: Record<Rarity, number> = {
   C: 0,
@@ -58,8 +77,9 @@ export const RARITY_TIER: Record<Rarity, number> = {
   SR: 3,
   SSR: 4,
   UR: 5,
-  SEC: 6,
-  OMEGA: 7,
+  LR: 6,
+  SEC: 7,
+  OMEGA: 8,
 };
 
 export const RARITY_META: Record<
@@ -85,7 +105,7 @@ export const RARITY_META: Record<
     borderColor: '#52525b',
     basePrice: 5,
     foilRate: 0.04,
-    targetCount: 400,
+    targetCount: 3900,
     dropWeight: 69.0,
     highSlotWeight: 0,
   },
@@ -97,7 +117,7 @@ export const RARITY_META: Record<
     borderColor: '#10b981',
     basePrice: 15,
     foilRate: 0.08,
-    targetCount: 250,
+    targetCount: 2400,
     dropWeight: 22.0,
     highSlotWeight: 66.0,
   },
@@ -109,7 +129,7 @@ export const RARITY_META: Record<
     borderColor: '#3b82f6',
     basePrice: 60,
     foilRate: 0.15,
-    targetCount: 160,
+    targetCount: 1600,
     dropWeight: 7.4,
     highSlotWeight: 27.5,
   },
@@ -121,7 +141,7 @@ export const RARITY_META: Record<
     borderColor: '#a855f7',
     basePrice: 350,
     foilRate: 0.35,
-    targetCount: 100,
+    targetCount: 1000,
     dropWeight: 1.35,
     highSlotWeight: 5.2,
   },
@@ -133,7 +153,7 @@ export const RARITY_META: Record<
     borderColor: '#fbbf24',
     basePrice: 2000,
     foilRate: 0.6,
-    targetCount: 55,
+    targetCount: 550,
     dropWeight: 0.22,
     highSlotWeight: 1.05,
   },
@@ -144,10 +164,22 @@ export const RARITY_META: Record<
     bgColor: '#881337',
     borderColor: '#f43f5e',
     basePrice: 15000,
-    foilRate: 0.85,
-    targetCount: 25,
-    dropWeight: 0.026,
-    highSlotWeight: 0.22,
+    foilRate: 0.8,
+    targetCount: 300,
+    dropWeight: 0.022,
+    highSlotWeight: 0.19,
+  },
+  LR: {
+    label: 'LR',
+    labelJa: 'レジェンドレア',
+    color: '#e879f9',
+    bgColor: '#3b0764',
+    borderColor: '#f5d0fe',
+    basePrice: 55000,
+    foilRate: 0.95,
+    targetCount: 180,
+    dropWeight: 0.0065,
+    highSlotWeight: 0.048,
   },
   SEC: {
     label: 'SEC',
@@ -155,11 +187,11 @@ export const RARITY_META: Record<
     color: '#f43f5e',
     bgColor: '#18181b',
     borderColor: '#fda4af',
-    basePrice: 120000,
+    basePrice: 200000,
     foilRate: 1.0,
-    targetCount: 9,
-    dropWeight: 0.004,
-    highSlotWeight: 0.03,
+    targetCount: 69,
+    dropWeight: 0.0015,
+    highSlotWeight: 0.012,
   },
   OMEGA: {
     label: 'Ω',

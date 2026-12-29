@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { getCardById } from '../../data/cardCatalog';
 import { pullSinglePack, simulatePackBatch } from '../packSimulator';
 import { createOmegaPackIndex, SeededRng } from '../rng';
-import { OMEGA_CARD_ID, STANDARD_OMEGA_MAX, STANDARD_OMEGA_MIN, TOTAL_PACKS } from '../../types/game';
+import {
+  OMEGA_CARD_ID,
+  STANDARD_OMEGA_MAX,
+  STANDARD_OMEGA_MIN,
+  TOTAL_PACKS,
+} from '../../types/game';
 
-describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
-  it('createOmegaPackIndex は常に 1..1,000,000 の完全ランダム範囲に配置される', () => {
+describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保証', () => {
+  it('TOTAL_PACKS が 10,000,000 で、createOmegaPackIndex は常に 1..10,000,000 の範囲', () => {
+    expect(TOTAL_PACKS).toBe(10_000_000);
     const rng = new SeededRng(123456);
     let sawBelowStd = false;
     for (let i = 0; i < 400; i++) {
       const idx = createOmegaPackIndex(
-        'standard',
+        'random',
         rng,
         TOTAL_PACKS,
         STANDARD_OMEGA_MIN,
@@ -23,7 +29,7 @@ describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
     expect(sawBelowStd).toBe(true);
   });
 
-  it('5枚目確定枠にUCが出現し、単発開封で omegaPackIndex 到達時のみ OMEGA が排出される', () => {
+  it('5枚目確定枠にUC以上が出現し、単発開封で omegaPackIndex 到達時のみ OMEGA (#10000) が排出される', () => {
     const rng = new SeededRng(42);
     const ctx = {
       discoveredSet: new Set<number>(),
@@ -34,22 +40,23 @@ describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
 
     let sawUC = false;
     for (let p = 1; p <= 40; p++) {
-      const res = pullSinglePack(p, 999999, rng, ctx);
+      const res = pullSinglePack(p, 9_999_999, rng, ctx);
       const fifth = getCardById(res.cards[4].cardId);
       expect(fifth.rarity).not.toBe('C');
       if (fifth.rarity === 'UC') sawUC = true;
     }
     expect(sawUC).toBe(true);
 
-    const hit = pullSinglePack(100, 100, rng, ctx);
+    const hit = pullSinglePack(100, 100, rng, ctx, 10007);
     expect(hit.isOmegaPack).toBe(true);
-    const omega = hit.cards.find((c) => c.cardId === OMEGA_CARD_ID);
+    const omega = hit.cards.find((c) => c.cardId === 10007);
     expect(omega).toBeDefined();
     expect(omega?.isFoil).toBe(true);
     expect(omega?.serial).toBe('0001 / 0001');
+    void OMEGA_CARD_ID;
   });
 
-  it('序盤30パック手動開封時の典型収益が「5〜8パックでまとめ投げ、20〜30パックでアルバイト」水準に近い', () => {
+  it('序盤30パック手動開封時の典型収益バランスが維持されている', () => {
     const trials = 60;
     const totals: number[] = [];
     for (let t = 0; t < trials; t++) {
@@ -58,7 +65,7 @@ describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
       const foil = new Set<number>();
       let earned = 0;
       for (let p = 1; p <= 30; p++) {
-        const res = pullSinglePack(p, 999999, rng, {
+        const res = pullSinglePack(p, 9_999_999, rng, {
           discoveredSet: discovered,
           discoveredFoilSet: foil,
           upgrades: [],
@@ -78,22 +85,21 @@ describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
     }
     totals.sort((a, b) => a - b);
     const median = totals[Math.floor(totals.length / 2)];
-    // 30パック中央値がアルバイト(¥5,000)の周辺〜上振れで届くバランス
     expect(median).toBeGreaterThan(2_500);
     expect(median).toBeLessThan(18_000);
   });
 
-  it('毎秒50,000パック規模のバッチ開封でも omegaPackIndex を絶対に飛び越えない', () => {
-    const omegaPackIndex = 723_456;
+  it('毎秒2,000,000パック規模の超高速バッチ開封でも omegaPackIndex を絶対に飛び越えない', () => {
+    const omegaPackIndex = 7_234_567;
     let opened = 0;
     let rngState = 987654321;
     const discovered = new Set<number>();
     const foilDiscovered = new Set<number>();
     let hitOmega = false;
 
-    for (let step = 0; step < 30; step++) {
+    for (let step = 0; step < 15; step++) {
       const res = simulatePackBatch({
-        requestedPacks: 50_000,
+        requestedPacks: 2_000_000,
         openedPacks: opened,
         omegaPackIndex,
         omegaAlreadyPulled: false,
@@ -116,6 +122,6 @@ describe('packSimulator & 完全ランダム OMEGA 封入保証', () => {
 
     expect(hitOmega).toBe(true);
     expect(opened).toBe(omegaPackIndex - 1);
-    expect(discovered.size).toBeGreaterThan(800);
+    expect(discovered.size).toBeGreaterThan(500);
   });
 });

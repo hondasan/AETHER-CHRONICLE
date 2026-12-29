@@ -7,12 +7,33 @@ import {
   FLAVOR_ENDINGS,
   FLAVOR_SUBJECTS,
 } from './cardTemplates';
-import { buildSpecialCards } from './specialCards';
+import { buildOmegaCards, buildSpecialCards } from './specialCards';
 
 const ATTRIBUTES: Attribute[] = ['ABYSS', 'LUMINA', 'MACHINA', 'CALAMITY', 'ASTRAL'];
-const CATEGORIES: CardCategory[] = ['CREATURE', 'CREATURE', 'CREATURE', 'SPELL', 'ARTIFACT', 'RELIC', 'FIELD'];
+const CATEGORIES: CardCategory[] = [
+  'CREATURE',
+  'CREATURE',
+  'CREATURE',
+  'SPELL',
+  'ARTIFACT',
+  'RELIC',
+  'FIELD',
+];
 
-// 決定論的PRNG（常に同一の1,000種カタログを生成）
+const CHAPTER_TAGS = [
+  '',
+  'Ⅰ',
+  'Ⅱ',
+  'Ⅲ',
+  'Ⅳ',
+  'Ⅴ',
+  'Ⅵ',
+  'Ⅶ',
+  'Ⅷ',
+  'Ⅸ',
+  'Ⅹ',
+];
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -24,35 +45,56 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function padCode(id: number): string {
-  return `AC01-${String(id).padStart(4, '0')}`;
+function makeCode(chapter: number, indexInChapter: number): string {
+  return `S${String(chapter).padStart(2, '0')}-${String(indexInChapter).padStart(4, '0')}`;
 }
 
-function buildProceduralCatalog(): CardDefinition[] {
+function build10000Catalog(): CardDefinition[] {
   const rng = mulberry32(0x20261229);
-  const specials = buildSpecialCards(); // 35種 (IDs 966..1000)
+  const specials = buildSpecialCards();
+  const specialById = new Map<number, CardDefinition>(specials.map((c) => [c.id, c]));
 
   const usedNamesJa = new Set<string>(specials.map((c) => c.nameJa));
   const usedNamesEn = new Set<string>(specials.map((c) => c.nameEn));
 
-  // 生成するレアリティ内訳（合計 965種）
-  const buckets: Array<{ rarity: Rarity; count: number }> = [
-    { rarity: 'C', count: 400 },
-    { rarity: 'UC', count: 250 },
-    { rarity: 'R', count: 160 },
-    { rarity: 'SR', count: 100 },
-    { rarity: 'SSR', count: 55 },
-  ];
+  const catalog: CardDefinition[] = [];
 
-  const generated: CardDefinition[] = [];
-  let nextId = 1;
+  // 全10章 × 各1,000種 = 10,000種
+  for (let chapter = 1; chapter <= 10; chapter++) {
+    const startId = (chapter - 1) * 1000 + 1;
 
-  for (const bucket of buckets) {
-    const { rarity, count } = bucket;
-    const rarityMeta = RARITY_META[rarity];
+    // 章内の固定レアリティ割り当て（1,000スロット）
+    // 1..390: C(390)
+    // 391..630: UC(240)
+    // 631..790: R(160)
+    // 791..890: SR(100)
+    // 891..945: SSR(55)
+    // 946..975: UR(30)
+    // 976..993: LR(18)
+    // 994..1000: SEC(7) — 章10のみ 1000 が OMEGA(1) で SEC(6)
+    const getRarityForSlot = (slot: number): Rarity => {
+      if (chapter === 10 && slot === 1000) return 'OMEGA';
+      if (slot <= 390) return 'C';
+      if (slot <= 630) return 'UC';
+      if (slot <= 790) return 'R';
+      if (slot <= 890) return 'SR';
+      if (slot <= 945) return 'SSR';
+      if (slot <= 975) return 'UR';
+      if (slot <= 993) return 'LR';
+      return 'SEC';
+    };
 
-    for (let i = 0; i < count; i++) {
-      const attribute = ATTRIBUTES[(i + Math.floor(rng() * 1)) % ATTRIBUTES.length];
+    for (let slot = 1; slot <= 1000; slot++) {
+      const id = startId + slot - 1;
+      const existingSpecial = specialById.get(id);
+      if (existingSpecial) {
+        catalog.push(existingSpecial);
+        continue;
+      }
+
+      const rarity = getRarityForSlot(slot);
+      const rarityMeta = RARITY_META[rarity];
+      const attribute = ATTRIBUTES[(chapter + slot) % ATTRIBUTES.length];
       const attrMeta = ATTRIBUTE_META[attribute];
       const category = CATEGORIES[Math.floor(rng() * CATEGORIES.length)];
       const prefixes = ATTRIBUTE_PREFIXES[attribute];
@@ -63,21 +105,24 @@ function buildProceduralCatalog(): CardDefinition[] {
       let chosenNoun = nouns[0];
       let attempt = 0;
 
-      // 重複ゼロを厳密保証
-      while (attempt < 500) {
+      while (attempt < 400) {
         const prefix = prefixes[Math.floor(rng() * prefixes.length)];
         const noun = nouns[Math.floor(rng() * nouns.length)];
         const useEpithet =
-          attempt > 2 ||
+          attempt > 1 ||
           rarity === 'SSR' ||
-          rarity === 'SR' ||
-          (rarity === 'R' && rng() > 0.35) ||
-          rng() > 0.55;
+          rarity === 'UR' ||
+          rarity === 'LR' ||
+          rarity === 'SEC' ||
+          rng() > 0.25;
         const epithet = useEpithet ? EPITHETS[Math.floor(rng() * EPITHETS.length)] : null;
-        const serialSuffix = attempt > 25 ? ` #${attempt}` : '';
+        const useChapTag = attempt > 12 || (useEpithet && rng() > 0.65);
+        const chapJa = useChapTag ? `〔${CHAPTER_TAGS[chapter]}〕` : '';
+        const chapEn = useChapTag ? ` CH${chapter}` : '';
+        const fallbackSuffix = attempt > 80 ? ` #${slot}` : '';
 
-        const candJa = `${prefix.ja}${noun.ja}${epithet ? epithet.ja : ''}${serialSuffix}`;
-        const candEn = `${prefix.en} ${noun.en}${epithet ? ` ${epithet.en}` : ''}${serialSuffix}`;
+        const candJa = `${prefix.ja}${noun.ja}${epithet ? epithet.ja : ''}${chapJa}${fallbackSuffix}`;
+        const candEn = `${prefix.en} ${noun.en}${epithet ? ` ${epithet.en}` : ''}${chapEn}${fallbackSuffix}`;
 
         if (!usedNamesJa.has(candJa) && !usedNamesEn.has(candEn)) {
           nameJa = candJa;
@@ -91,9 +136,9 @@ function buildProceduralCatalog(): CardDefinition[] {
       }
 
       if (!nameJa) {
-        const noun = nouns[i % nouns.length];
-        nameJa = `${attrMeta.labelJa}の${noun.ja}-${nextId}`;
-        nameEn = `${attrMeta.labelEn} ${noun.en}-${nextId}`;
+        const noun = nouns[slot % nouns.length];
+        nameJa = `${attrMeta.labelJa}の${noun.ja}〔${CHAPTER_TAGS[chapter]}-${slot}〕`;
+        nameEn = `${attrMeta.labelEn} ${noun.en} C${chapter}-${slot}`;
         chosenNoun = noun;
         usedNamesJa.add(nameJa);
         usedNamesEn.add(nameEn);
@@ -108,35 +153,47 @@ function buildProceduralCatalog(): CardDefinition[] {
               ? 2
               : rarity === 'SR'
                 ? 3
-                : 4;
+                : rarity === 'SSR'
+                  ? 4
+                  : rarity === 'UR'
+                    ? 5
+                    : rarity === 'LR'
+                      ? 6
+                      : 7;
 
-      const cost = Math.min(10, Math.max(1, 1 + Math.floor(rng() * 3) + tierPower));
+      const cost = Math.min(10, Math.max(1, 1 + Math.floor(rng() * 3) + Math.min(tierPower, 6)));
       const isCreature = category === 'CREATURE';
       const atk = isCreature
-        ? Math.round((400 + tierPower * 520 + rng() * 650) / 50) * 50
+        ? Math.round((400 + tierPower * 540 + rng() * 680) / 50) * 50
         : null;
       const def = isCreature
-        ? Math.round((350 + tierPower * 480 + rng() * 650) / 50) * 50
+        ? Math.round((350 + tierPower * 500 + rng() * 680) / 50) * 50
         : null;
 
       const subjList = FLAVOR_SUBJECTS[attribute];
       const flavorSubj = subjList[Math.floor(rng() * subjList.length)];
       const flavorEnd = FLAVOR_ENDINGS[Math.floor(rng() * FLAVOR_ENDINGS.length)];
-      const cleanEnd = flavorEnd.replace(' dust ', '塵');
-      const flavorJa = `${flavorSubj}${cleanEnd}`;
+      const flavorJa = `${flavorSubj}${flavorEnd}`;
 
-      // カード固有のビジュアルバリエーション（色調・ズーム・トリミング・反転・紋章）
-      const hueShift = Math.round((rng() - 0.5) * 44);
-      const satShift = Number((0.88 + rng() * 0.34).toFixed(2));
-      const brightness = Number((0.92 + rng() * 0.18).toFixed(2));
-      const zoom = Number((1.0 + rng() * 0.24).toFixed(2));
+      // カード固有アートスタイル（色相・彩度・明度・ズーム・オフセット・反転・紋章）
+      const hueShift = Math.round((rng() - 0.5) * 56);
+      const satShift = Number((0.86 + rng() * 0.38).toFixed(2));
+      const brightness = Number((0.91 + rng() * 0.2).toFixed(2));
+      const zoom = Number((1.0 + rng() * 0.26).toFixed(2));
       const maxOffset = Math.max(0, (zoom - 1.0) * 0.35);
       const offsetX = Number(((rng() - 0.5) * 2 * maxOffset).toFixed(3));
       const offsetY = Number(((rng() - 0.5) * 2 * maxOffset).toFixed(3));
 
-      const card: CardDefinition = {
-        id: nextId,
-        code: padCode(nextId),
+      // SEC は sec_01..sec_09 を循環利用（omega_001.webp は #10000 排他）
+      const artPath =
+        rarity === 'SEC'
+          ? `assets/cards/sec_0${((id + chapter) % 9) + 1}.webp`
+          : `assets/cards/${attrMeta.slug}_${chosenNoun.artMotif}.webp`;
+
+      catalog.push({
+        id,
+        chapter,
+        code: makeCode(chapter, slot),
         nameJa,
         nameEn,
         rarity,
@@ -148,7 +205,7 @@ function buildProceduralCatalog(): CardDefinition[] {
         def,
         flavorJa,
         basePrice: rarityMeta.basePrice,
-        artPath: `assets/cards/${attrMeta.slug}_${chosenNoun.artMotif}.webp`,
+        artPath,
         artStyle: {
           hueShift,
           satShift,
@@ -162,23 +219,26 @@ function buildProceduralCatalog(): CardDefinition[] {
           secondaryColor: attrMeta.secondary,
           flipX: rng() > 0.5,
         },
-      };
-
-      generated.push(card);
-      nextId++;
+      });
     }
   }
 
-  // ID昇順（1..1000）で統一
-  const fullCatalog = [...generated, ...specials].sort((a, b) => a.id - b.id);
-  return fullCatalog;
+  return catalog;
 }
 
-export const CARD_CATALOG: CardDefinition[] = buildProceduralCatalog();
+export const CARD_CATALOG: CardDefinition[] = build10000Catalog();
 
-export const CARD_MAP: Map<number, CardDefinition> = new Map(
-  CARD_CATALOG.map((card) => [card.id, card])
-);
+export const OMEGA_CATALOG: CardDefinition[] = buildOmegaCards();
+
+// CARD_MAP / getCardById には通常10,000種 + 追加超ウルトラレア10種(10001..10010)すべてを登録
+export const CARD_MAP: Map<number, CardDefinition> = new Map([
+  ...CARD_CATALOG.map((card): [number, CardDefinition] => [card.id, card]),
+  ...OMEGA_CATALOG.map((card): [number, CardDefinition] => [card.id, card]),
+]);
+
+export function isOmegaCardId(id: number): boolean {
+  return id >= 10000 && id <= 10010;
+}
 
 export const CARDS_BY_RARITY: Record<Rarity, CardDefinition[]> = {
   C: CARD_CATALOG.filter((c) => c.rarity === 'C'),
@@ -187,8 +247,22 @@ export const CARDS_BY_RARITY: Record<Rarity, CardDefinition[]> = {
   SR: CARD_CATALOG.filter((c) => c.rarity === 'SR'),
   SSR: CARD_CATALOG.filter((c) => c.rarity === 'SSR'),
   UR: CARD_CATALOG.filter((c) => c.rarity === 'UR'),
+  LR: CARD_CATALOG.filter((c) => c.rarity === 'LR'),
   SEC: CARD_CATALOG.filter((c) => c.rarity === 'SEC'),
   OMEGA: CARD_CATALOG.filter((c) => c.rarity === 'OMEGA'),
+};
+
+export const CARDS_BY_CHAPTER: Record<number, CardDefinition[]> = {
+  1: CARD_CATALOG.filter((c) => c.chapter === 1),
+  2: CARD_CATALOG.filter((c) => c.chapter === 2),
+  3: CARD_CATALOG.filter((c) => c.chapter === 3),
+  4: CARD_CATALOG.filter((c) => c.chapter === 4),
+  5: CARD_CATALOG.filter((c) => c.chapter === 5),
+  6: CARD_CATALOG.filter((c) => c.chapter === 6),
+  7: CARD_CATALOG.filter((c) => c.chapter === 7),
+  8: CARD_CATALOG.filter((c) => c.chapter === 8),
+  9: CARD_CATALOG.filter((c) => c.chapter === 9),
+  10: CARD_CATALOG.filter((c) => c.chapter === 10),
 };
 
 export function getCardById(id: number): CardDefinition {

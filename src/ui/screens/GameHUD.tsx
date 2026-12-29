@@ -161,8 +161,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               DEX
             </div>
             <div className="text-sm sm:text-lg font-mono-tech font-bold leading-tight mt-0.5">
-              {discoveredCount}
-              <span className="text-[10px] text-neutral-400">/1000</span>
+              {discoveredCount.toLocaleString()}
+              <span className="text-[10px] text-neutral-400">/10000</span>
             </div>
           </button>
         </div>
@@ -182,7 +182,12 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
       {sellPopups.length > 0 && (
         <div className="fixed bottom-40 sm:bottom-48 right-6 sm:right-24 z-30 pointer-events-none flex flex-col items-end gap-1">
           {sellPopups.map((p) => {
-            const isBig = p.rarity === 'SR' || p.rarity === 'SSR' || p.rarity === 'UR' || p.rarity === 'SEC';
+            const isBig =
+              p.rarity === 'SR' ||
+              p.rarity === 'SSR' ||
+              p.rarity === 'UR' ||
+              p.rarity === 'LR' ||
+              p.rarity === 'SEC';
             return (
               <div
                 key={p.id}
@@ -226,6 +231,13 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
           >
             +¥10億
+          </button>
+          <button
+            type="button"
+            onClick={() => debugAddMoney(100_000_000_000_000)}
+            className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
+          >
+            +¥100兆
           </button>
           <button
             type="button"
@@ -349,9 +361,9 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
         )}
 
         {/* メインドック */}
-        <div className="w-full max-w-2xl flex items-center justify-between gap-1.5 bg-white/92 border-2 border-[#111315] p-1.5 backdrop-blur-sm shadow-[4px_4px_0px_rgba(17,19,21,0.85)] pointer-events-auto">
+        <div className="w-full max-w-2xl flex items-center justify-between gap-1 bg-white/92 border-2 border-[#111315] p-1 sm:p-1.5 backdrop-blur-sm shadow-[4px_4px_0px_rgba(17,19,21,0.85)] pointer-events-auto overflow-hidden">
           {/* 左: ショップ・図鑑・設定 */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             {!cleared && (
               <button
                 type="button"
@@ -360,13 +372,13 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                   soundEngine.playClick();
                   setActiveDrawer(activeDrawer === 'shop' ? 'none' : 'shop');
                 }}
-                className={`px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs font-black border-2 flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2 sm:px-3.5 py-2 text-[10px] sm:text-xs font-black border-2 flex items-center gap-1 cursor-pointer transition ${
                   activeDrawer === 'shop'
                     ? 'bg-yellow-400 text-[#111315] border-[#111315]'
                     : 'bg-[#111315] text-yellow-400 border-[#111315] hover:bg-neutral-800'
                 }`}
               >
-                <ShoppingCart className="w-4 h-4 shrink-0" />
+                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>設備</span>
               </button>
             )}
@@ -377,13 +389,13 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                 soundEngine.playClick();
                 setActiveDrawer(activeDrawer === 'collection' ? 'none' : 'collection');
               }}
-              className={`px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs font-black border-2 flex items-center gap-1.5 cursor-pointer transition ${
+              className={`px-2 sm:px-3.5 py-2 text-[10px] sm:text-xs font-black border-2 flex items-center gap-1 cursor-pointer transition ${
                 activeDrawer === 'collection'
                   ? 'bg-yellow-400 text-[#111315] border-[#111315]'
                   : 'bg-white text-[#111315] border-neutral-400 hover:border-[#111315]'
               }`}
             >
-              <BookOpen className="w-4 h-4 shrink-0" />
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>図鑑</span>
             </button>
             <button
@@ -393,15 +405,15 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                 soundEngine.playClick();
                 setActiveDrawer(activeDrawer === 'settings' ? 'none' : 'settings');
               }}
-              className="p-2 bg-white text-[#111315] border-2 border-neutral-400 hover:border-[#111315] cursor-pointer"
+              className="p-1.5 sm:p-2 bg-white text-[#111315] border-2 border-neutral-400 hover:border-[#111315] cursor-pointer"
               aria-label="設定"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
           {/* 右: 視点プリセット */}
-          <div className="flex items-center gap-1 overflow-x-auto">
+          <div className="flex items-center gap-1 min-w-0 overflow-x-auto justify-end">
             {cameraButtons.map((btn) => {
               const Icon = btn.icon;
               const active = cameraPreset === btn.id;
@@ -414,7 +426,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                     soundEngine.playClick();
                     setCameraPreset(btn.id);
                   }}
-                  className={`px-2 py-2 text-[10px] sm:text-[11px] font-bold border flex items-center gap-1 cursor-pointer transition shrink-0 ${
+                  className={`p-1.5 sm:px-2 sm:py-2 text-[10px] sm:text-[11px] font-bold border flex items-center gap-1 cursor-pointer transition shrink-0 ${
                     active
                       ? 'bg-[#111315] text-white border-[#111315]'
                       : 'bg-neutral-100 text-neutral-700 border-neutral-300 hover:border-[#111315]'

@@ -78,6 +78,39 @@ export const MACHINES: MachineDefinition[] = [
     maxVisualCount: 3,
     tier: 7,
   },
+  {
+    id: 'centrifuge',
+    nameJa: '遠心パック分離タービン',
+    nameEn: 'CENTRIFUGE UNIT',
+    descriptionJa: '空間四隅の高速回転ローター塔で外装とカードを遠心連続分離する超大型機。',
+    baseCost: 180_000_000_000,
+    costGrowth: 1.22,
+    baseRate: 48_000,
+    maxVisualCount: 4,
+    tier: 8,
+  },
+  {
+    id: 'laser_array',
+    nameJa: '並列レーザー解体アレイ',
+    nameEn: 'LASER ARRAY MK-IX',
+    descriptionJa: '天井から山へ蒼白レーザーを同時照射し、数十万パック/sで瞬時走査する設備。',
+    baseCost: 2_200_000_000_000,
+    costGrowth: 1.22,
+    baseRate: 260_000,
+    maxVisualCount: 4,
+    tier: 9,
+  },
+  {
+    id: 'archive_reactor',
+    nameJa: '地下中央アーカイブ炉',
+    nameEn: 'ARCHIVE REACTOR X',
+    descriptionJa: '山の上空に展開する二重ジャイロ炉心。1,000万パックを完遂する究極施設。',
+    baseCost: 26_000_000_000_000,
+    costGrowth: 1.22,
+    baseRate: 1_400_000,
+    maxVisualCount: 1,
+    tier: 10,
+  },
 ];
 
 export const MACHINE_MAP: Record<MachineId, MachineDefinition> = Object.fromEntries(
@@ -145,6 +178,15 @@ export const UPGRADES: UpgradeDefinition[] = [
     cost: 2_200_000,
     category: 'manual',
     requires: 'grab_10',
+  },
+  {
+    id: 'grab_100',
+    nameJa: '同時掴み Lv.5（100パック）',
+    nameEn: 'MULTI-GRAB x100',
+    descriptionJa: '1回の手動開封で100パック同時に処理できるようになる。',
+    cost: 25_000_000,
+    category: 'manual',
+    requires: 'grab_25',
   },
 
   // 自動化オーバークロック系
@@ -220,6 +262,33 @@ export const UPGRADES: UpgradeDefinition[] = [
     category: 'automation',
     requiresMachine: { id: 'industrial_plant', count: 1 },
   },
+  {
+    id: 'centrifuge_oc_1',
+    nameJa: '超伝導磁気軸受',
+    nameEn: 'CENTRIFUGE OVERCLOCK',
+    descriptionJa: '遠心パック分離タービンの処理速度が 2.5倍 になる。',
+    cost: 1_200_000_000_000,
+    category: 'automation',
+    requiresMachine: { id: 'centrifuge', count: 1 },
+  },
+  {
+    id: 'laser_oc_1',
+    nameJa: '多波長コヒーレント照射',
+    nameEn: 'LASER OVERCLOCK',
+    descriptionJa: '並列レーザー解体アレイの処理速度が 2.5倍 になる。',
+    cost: 15_000_000_000_000,
+    category: 'automation',
+    requiresMachine: { id: 'laser_array', count: 1 },
+  },
+  {
+    id: 'reactor_oc_1',
+    nameJa: 'アーカイブ炉臨界同期',
+    nameEn: 'REACTOR OVERDRIVE',
+    descriptionJa: '地下中央アーカイブ炉の処理速度が 3.0倍 になる。',
+    cost: 180_000_000_000_000,
+    category: 'automation',
+    requiresMachine: { id: 'archive_reactor', count: 1 },
+  },
 
   // 経済・フォイル系
   {
@@ -249,6 +318,15 @@ export const UPGRADES: UpgradeDefinition[] = [
     requires: 'buyer_route_2',
   },
   {
+    id: 'buyer_route_4',
+    nameJa: '世界規模コレクターズ基金',
+    nameEn: 'BUYBACK CONTRACT IV',
+    descriptionJa: '全カードの売却額・初発見ボーナスがさらに 3.0倍（合計22.5倍）になる。',
+    cost: 5_000_000_000,
+    category: 'economy',
+    requires: 'buyer_route_3',
+  },
+  {
     id: 'foil_light_1',
     nameJa: '高演色フォイル検査灯',
     nameEn: 'FOIL INSPECTION I',
@@ -264,6 +342,15 @@ export const UPGRADES: UpgradeDefinition[] = [
     cost: 18_000_000,
     category: 'economy',
     requires: 'foil_light_1',
+  },
+  {
+    id: 'foil_light_3',
+    nameJa: '量子分光スキャン',
+    nameEn: 'FOIL INSPECTION III',
+    descriptionJa: 'フォイル（キラ）カードの出現率がさらに +10% 上昇する。',
+    cost: 600_000_000,
+    category: 'economy',
+    requires: 'foil_light_2',
   },
 ];
 

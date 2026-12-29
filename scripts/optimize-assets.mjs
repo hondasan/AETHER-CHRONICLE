@@ -173,9 +173,27 @@ async function run() {
   };
 
   // =========================================================================
-  // 1. OMEGA RARE (完全一点物・他のカードには絶対に流用しない)
+  // 1. OMEGA RARE 全11種 (omega_001.webp は完全一点物・他カード流用禁止)
   // =========================================================================
   await emit('omega_001', 'omega_001', { width: 768, height: 1074, quality: 92 });
+
+  // 追加10種の超ウルトラレア（768x1074 高解像度・神話的アストロラーベ＆二重光輪＆プリズム光線合成）
+  const omegaSpecs = [
+    ['omega_002', 'sec_01', { flipX: false, grade: { hue: -18, sat: 1.42, bri: 1.06, tint: { r: 168, g: 85, b: 247 } }, overlayAttr: 'abyss', overlayMotif: 'arcane_entity', seed: 901 }],
+    ['omega_003', 'sec_06', { flipX: true, grade: { hue: 24, sat: 1.38, bri: 1.08, tint: { r: 192, g: 132, b: 252 } }, overlayAttr: 'abyss', overlayMotif: 'relic_artifact', seed: 902 }],
+    ['omega_004', 'sec_02', { flipX: false, grade: { hue: 12, sat: 1.28, bri: 1.12, tint: { r: 253, g: 224, b: 71 } }, overlayAttr: 'lumina', overlayMotif: 'knight_avatar', seed: 903 }],
+    ['omega_005', 'sec_07', { flipX: true, grade: { hue: -8, sat: 1.3, bri: 1.1, tint: { r: 254, g: 240, b: 138 } }, overlayAttr: 'lumina', overlayMotif: 'relic_artifact', seed: 904 }],
+    ['omega_006', 'machina_spell_phenomenon', { flipX: false, grade: { hue: 6, sat: 1.38, bri: 1.1, tint: { r: 56, g: 189, b: 248 } }, overlayAttr: 'machina', overlayMotif: 'spell_phenomenon', seed: 905 }],
+    ['omega_007', 'sec_07', { flipX: false, crop: { x: 0.06, y: 0.04, cw: 0.88, ch: 0.88 }, grade: { hue: -38, sat: 1.35, bri: 1.06, tint: { r: 125, g: 211, b: 252 } }, overlayAttr: 'machina', overlayMotif: 'relic_artifact', seed: 906 }],
+    ['omega_008', 'sec_01', { flipX: true, crop: { x: 0.04, y: 0.02, cw: 0.92, ch: 0.9 }, grade: { hue: 118, sat: 1.62, bri: 1.08, tint: { r: 249, g: 115, b: 22 } }, overlayAttr: 'calamity', overlayMotif: 'dragon_boss', seed: 907 }],
+    ['omega_009', 'sec_02', { flipX: true, crop: { x: 0.06, y: 0.02, cw: 0.88, ch: 0.88 }, grade: { hue: -42, sat: 1.56, bri: 0.94, tint: { r: 244, g: 63, b: 94 } }, overlayAttr: 'calamity', overlayMotif: 'knight_avatar', seed: 908 }],
+    ['omega_010', 'astral_dragon_boss', { flipX: true, grade: { hue: 22, sat: 1.38, bri: 1.08, tint: { r: 45, g: 212, b: 191 } }, overlayAttr: 'astral', overlayMotif: 'dragon_boss', seed: 909 }],
+    ['omega_011', 'lumina_dragon_boss', { flipX: true, crop: { x: 0.05, y: 0.02, cw: 0.9, ch: 0.88 }, grade: { hue: 148, sat: 1.35, bri: 1.06, tint: { r: 129, g: 140, b: 248 } }, overlayAttr: 'astral', overlayMotif: 'arcane_entity', seed: 910 }],
+  ];
+
+  for (const [name, src, opts] of omegaSpecs) {
+    await emit(name, src, { ...opts, width: 768, height: 1074, quality: 92 });
+  }
 
   // =========================================================================
   // 2. 実生成済み原画のダイレクト WebP 化 (8枚)

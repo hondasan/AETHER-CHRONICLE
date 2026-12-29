@@ -1,6 +1,12 @@
 import { CARDS_BY_RARITY, getCardById } from '../data/cardCatalog';
 import { RARITY_META, RARITY_ORDER, type PulledCard, type Rarity } from '../types/card';
-import { CARDS_PER_PACK, OMEGA_CARD_ID, TOTAL_PACKS, type UpgradeId } from '../types/game';
+import {
+  CARDS_PER_PACK,
+  OMEGA_CARD_ID,
+  TOTAL_CARDS,
+  TOTAL_PACKS,
+  type UpgradeId,
+} from '../types/game';
 import {
   computeCardSellPrice,
   computeFirstDiscoveryBonus,
@@ -8,8 +14,8 @@ import {
 } from './economy';
 import { SeededRng } from './rng';
 
-const NORMAL_RARITIES: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC'];
-const HIGH_SLOT_RARITIES: Rarity[] = ['UC', 'R', 'SR', 'SSR', 'UR', 'SEC'];
+const NORMAL_RARITIES: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC'];
+const HIGH_SLOT_RARITIES: Rarity[] = ['UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC'];
 
 const NORMAL_WEIGHT_TOTAL = NORMAL_RARITIES.reduce(
   (sum, r) => sum + RARITY_META[r].dropWeight,
@@ -56,7 +62,8 @@ export function pullSinglePack(
   packNumber: number, // 1-indexed
   omegaPackIndex: number,
   rng: SeededRng,
-  ctx: PullContext
+  ctx: PullContext,
+  targetOmegaCardId: number = OMEGA_CARD_ID
 ): { cards: PulledCard[]; isOmegaPack: boolean } {
   const isOmegaPack = packNumber === omegaPackIndex;
   const cards: PulledCard[] = [];
@@ -65,10 +72,10 @@ export function pullSinglePack(
     const isFinalSlot = slot === CARDS_PER_PACK - 1;
 
     if (isOmegaPack && isFinalSlot) {
-      const isNew = !ctx.discoveredSet.has(OMEGA_CARD_ID);
+      const isNew = !ctx.discoveredSet.has(targetOmegaCardId);
       cards.push({
         uid: nextUid(),
-        cardId: OMEGA_CARD_ID,
+        cardId: targetOmegaCardId,
         isFoil: true,
         isNew,
         isNewFoil: isNew,
@@ -95,7 +102,12 @@ export function pullSinglePack(
       ctx.upgrades
     );
     const firstDiscoveryBonus = isNew ? computeFirstDiscoveryBonus(sellPrice) : 0;
-    const isHigh = rarity === 'SR' || rarity === 'SSR' || rarity === 'UR' || rarity === 'SEC';
+    const isHigh =
+      rarity === 'SR' ||
+      rarity === 'SSR' ||
+      rarity === 'UR' ||
+      rarity === 'LR' ||
+      rarity === 'SEC';
     const shouldProtect = ctx.autoProtectSR && isHigh && isNew;
 
     // 同一パック内の2枚目以降の「NEW」判定を正確にするため即時反映せず呼び出し元に任せるか、ここで仮更新
@@ -134,7 +146,7 @@ export interface BatchResult {
 }
 
 function emptyRarityCounts(): Record<Rarity, number> {
-  return { C: 0, UC: 0, R: 0, SR: 0, SSR: 0, UR: 0, SEC: 0, OMEGA: 0 };
+  return { C: 0, UC: 0, R: 0, SR: 0, SSR: 0, UR: 0, LR: 0, SEC: 0, OMEGA: 0 };
 }
 
 // 軽量ガウス乱数（Box-Muller）
@@ -249,7 +261,11 @@ export function simulatePackBatch(params: {
     if (
       allowToast &&
       notablePulls.length < 8 &&
-      (rarity === 'SEC' || rarity === 'UR' || rarity === 'SSR' || (rarity === 'SR' && isNew))
+      (rarity === 'SEC' ||
+        rarity === 'LR' ||
+        rarity === 'UR' ||
+        rarity === 'SSR' ||
+        (rarity === 'SR' && isNew))
     ) {
       notablePulls.push({
         cardId: def.id,
@@ -337,37 +353,47 @@ export function simulatePackBatch(params: {
       moneyEarned += normalCount * normalPrice + foilCount * foilPrice;
 
       // 図鑑登録サンプリング（上位レアはなるべく全件、通常帯はフレーム予算内で代表サンプル）
-      const maxSamples = r === 'SEC' ? 25 : r === 'UR' ? 30 : r === 'SSR' ? 24 : r === 'SR' ? 20 : 18;
+      const maxSamples =
+        r === 'SEC'
+          ? 25
+          : r === 'LR'
+            ? 28
+            : r === 'UR'
+              ? 30
+              : r === 'SSR'
+                ? 24
+                : r === 'SR'
+                  ? 20
+                  : 18;
       const samples = Math.min(count, maxSamples);
       for (let s = 0; s < samples; s++) {
         const isFoil = s < foilCount && (count === samples ? true : rng.next() < foilRate);
         registerSampleCard(r, isFoil, true);
       }
 
-      // 残り分の図鑑登録カウント近似（高密度バッチ時に未発見カードが自然に埋まるように）
-      if (count > samples && localDiscovered.size < 999) {
+      // 残り分の図鑑登録カウント近似（10,000種を高速かつ滑らかに埋める）
+      if (count > samples && localDiscovered.size < TOTAL_CARDS - 1) {
         const pool = CARDS_BY_RARITY[r];
-        const undiscoveredInPool = pool.filter((c) => !localDiscovered.has(c.id));
-        if (undiscoveredInPool.length > 0) {
-          const extraDraws = count - samples;
-          const pMiss = Math.pow(1 - 1 / pool.length, extraDraws);
-          const expectedNew = Math.min(
-            undiscoveredInPool.length,
-            Math.max(0, Math.round(undiscoveredInPool.length * (1 - pMiss)))
-          );
-          for (let k = 0; k < expectedNew; k++) {
-            const picked = undiscoveredInPool[k];
-            const isFoil = rng.next() < foilRate;
-            localDiscovered.add(picked.id);
-            newCardIds.push(picked.id);
-            const price = isFoil ? foilPrice : normalPrice;
-            bonusEarned += computeFirstDiscoveryBonus(price);
-            cardCountDeltas.set(picked.id, (cardCountDeltas.get(picked.id) ?? 0) + 1);
-            if (isFoil && !localFoilDiscovered.has(picked.id)) {
-              localFoilDiscovered.add(picked.id);
-              newFoilCardIds.push(picked.id);
-            }
+        const extraDraws = count - samples;
+        const pMiss = Math.pow(1 - 1 / pool.length, extraDraws);
+        // 1フレームで最大120枚ずつ走査して60fpsを維持
+        const targetNew = Math.max(0, Math.min(120, Math.round(pool.length * (1 - pMiss))));
+        let added = 0;
+        const startIdx = Math.floor(rng.next() * pool.length);
+        for (let step = 0; step < Math.min(pool.length, 320) && added < targetNew; step++) {
+          const picked = pool[(startIdx + step) % pool.length];
+          if (localDiscovered.has(picked.id)) continue;
+          const isFoil = rng.next() < foilRate;
+          localDiscovered.add(picked.id);
+          newCardIds.push(picked.id);
+          const price = isFoil ? foilPrice : normalPrice;
+          bonusEarned += computeFirstDiscoveryBonus(price);
+          cardCountDeltas.set(picked.id, (cardCountDeltas.get(picked.id) ?? 0) + 1);
+          if (isFoil && !localFoilDiscovered.has(picked.id)) {
+            localFoilDiscovered.add(picked.id);
+            newFoilCardIds.push(picked.id);
           }
+          added++;
         }
       }
     }

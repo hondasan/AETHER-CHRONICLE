@@ -42,6 +42,18 @@ interface ConveyorUnit {
   phase: number;
 }
 
+interface CentrifugeRig {
+  group: THREE.Group;
+  rotor: THREE.Group;
+  phase: number;
+}
+
+interface LaserArrayRig {
+  group: THREE.Group;
+  beam: THREE.Mesh;
+  phase: number;
+}
+
 /**
  * 7種の設備とアルバイトを白い地下空間に実体化＆稼働アニメーションさせる。
  * シュールでクリーンな工業・現実テイスト。
@@ -57,6 +69,13 @@ export class AutomationProps {
   private hopperRigs: HopperRig[] = [];
   private plantGroup: THREE.Group;
   private plantLeds: THREE.MeshStandardMaterial[] = [];
+  private centrifugeRigs: CentrifugeRig[] = [];
+  private laserArrayRigs: LaserArrayRig[] = [];
+  private reactorGroup: THREE.Group;
+  private reactorOuterRing!: THREE.Mesh;
+  private reactorInnerRing!: THREE.Mesh;
+  private reactorCore!: THREE.Mesh;
+  private reactorBeam!: THREE.Mesh;
 
   private steelMat: THREE.MeshStandardMaterial;
   private whiteMat: THREE.MeshStandardMaterial;
@@ -103,6 +122,9 @@ export class AutomationProps {
     this.initScanners();
     this.initHoppers(packTexture);
     this.plantGroup = this.initPlant();
+    this.initCentrifuges();
+    this.initLaserArrays();
+    this.reactorGroup = this.initReactor();
   }
 
   /** Tier 1: 無表情な白シャツ＆黒パンツのアルバイト（最大8体） */
@@ -494,6 +516,179 @@ export class AutomationProps {
     return g;
   }
 
+  /** Tier 8: 遠心パック分離タービン（最大4基・四隅で高速回転） */
+  private initCentrifuges() {
+    const spots: Array<[number, number]> = [
+      [-5.35, -5.2],
+      [5.35, -5.2],
+      [-5.35, 4.3],
+      [5.35, 4.3],
+    ];
+
+    spots.forEach(([x, z], i) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.visible = false;
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.72, 0.85, 0.55, 20),
+        this.darkMat
+      );
+      base.position.y = 0.275;
+      base.castShadow = true;
+      g.add(base);
+
+      const rotor = new THREE.Group();
+      rotor.position.y = 1.65;
+      g.add(rotor);
+
+      const drum = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.56, 2.2, 20),
+        this.steelMat
+      );
+      drum.castShadow = true;
+      rotor.add(drum);
+
+      for (const ry of [-0.75, 0, 0.75]) {
+        const band = new THREE.Mesh(
+          new THREE.TorusGeometry(0.58, 0.045, 8, 24),
+          ry === 0 ? this.yellowMat : this.cyanGlowMat
+        );
+        band.rotation.x = Math.PI / 2;
+        band.position.y = ry;
+        rotor.add(band);
+      }
+
+      // 回転フィン（視覚的に回転速度が伝わる）
+      for (let f = 0; f < 4; f++) {
+        const fin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 1.9, 1.24),
+          this.whiteMat
+        );
+        fin.rotation.y = (f / 4) * Math.PI;
+        rotor.add(fin);
+      }
+
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.62, 0.3, 20),
+        this.darkMat
+      );
+      cap.position.y = 2.9;
+      g.add(cap);
+
+      this.group.add(g);
+      this.centrifugeRigs.push({ group: g, rotor, phase: i * 1.1 });
+    });
+  }
+
+  /** Tier 9: 並列レーザー解体アレイ（最大4基・天井から山へ走査照射） */
+  private initLaserArrays() {
+    const spots: Array<[number, number]> = [
+      [-2.8, 2.3],
+      [2.8, 2.3],
+      [-2.8, -2.3],
+      [2.8, -2.3],
+    ];
+
+    spots.forEach(([x, z], i) => {
+      const g = new THREE.Group();
+      g.position.set(x, 3.85, z);
+      g.visible = false;
+
+      const emitter = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.28, 0.55),
+        this.darkMat
+      );
+      g.add(emitter);
+
+      const lens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.12, 0.16, 16),
+        this.cyanGlowMat
+      );
+      lens.position.y = -0.18;
+      g.add(lens);
+
+      // 中央の山へ伸びる半透明レーザービーム
+      const target = new THREE.Vector3(-x, -3.1, -z);
+      const len = target.length();
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.095, len, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x7dd3fc,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      beam.position.copy(target.clone().multiplyScalar(0.5));
+      beam.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, -1, 0),
+        target.clone().normalize()
+      );
+      g.add(beam);
+
+      this.group.add(g);
+      this.laserArrayRigs.push({ group: g, beam, phase: i * 1.5 });
+    });
+  }
+
+  /** Tier 10: 地下中央アーカイブ炉（二重ジャイロリング＆黄金コア） */
+  private initReactor(): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(0, 3.05, 0);
+    g.visible = false;
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+      metalness: 0.85,
+    });
+
+    this.reactorOuterRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.065, 12, 48),
+      this.whiteMat
+    );
+    g.add(this.reactorOuterRing);
+
+    this.reactorInnerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.84, 0.05, 12, 40),
+      goldMat
+    );
+    g.add(this.reactorInnerRing);
+
+    this.reactorCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 1),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xfef08a,
+        emissiveIntensity: 1.9,
+        roughness: 0.1,
+      })
+    );
+    g.add(this.reactorCore);
+
+    this.reactorBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.65, 2.95, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.reactorBeam.position.y = -1.48;
+    g.add(this.reactorBeam);
+
+    this.group.add(g);
+    return g;
+  }
+
   public syncCounts(machines: Record<MachineId, number>) {
     this.staffRigs.forEach((r, i) => {
       r.group.visible = i < (machines.part_timer ?? 0);
@@ -514,6 +709,13 @@ export class AutomationProps {
       r.group.visible = i < (machines.vacuum_hopper ?? 0);
     });
     this.plantGroup.visible = (machines.industrial_plant ?? 0) > 0;
+    this.centrifugeRigs.forEach((r, i) => {
+      r.group.visible = i < (machines.centrifuge ?? 0);
+    });
+    this.laserArrayRigs.forEach((r, i) => {
+      r.group.visible = i < (machines.laser_array ?? 0);
+    });
+    this.reactorGroup.visible = (machines.archive_reactor ?? 0) > 0;
   }
 
   public update(elapsed: number, paused = false) {
@@ -585,6 +787,31 @@ export class AutomationProps {
         mat.emissiveIntensity = paused ? 0.25 : on ? 1.85 : 0.35;
         mat.emissive.set(paused ? 0xfacc15 : on ? 0x38bdf8 : 0x0ea5e9);
       });
+    }
+
+    // T8 遠心パック分離タービン
+    for (const cf of this.centrifugeRigs) {
+      if (!cf.group.visible) continue;
+      cf.rotor.rotation.y = t * 5.2 + cf.phase;
+    }
+
+    // T9 並列レーザー解体アレイ
+    for (const la of this.laserArrayRigs) {
+      if (!la.group.visible) continue;
+      const mat = la.beam.material as THREE.MeshBasicMaterial;
+      mat.opacity = paused ? 0.08 : 0.25 + 0.25 * Math.sin(t * 14 + la.phase);
+    }
+
+    // T10 地下中央アーカイブ炉
+    if (this.reactorGroup.visible) {
+      this.reactorOuterRing.rotation.x = Math.PI * 0.38 + Math.sin(t * 0.8) * 0.25;
+      this.reactorOuterRing.rotation.y = t * 0.9;
+      this.reactorInnerRing.rotation.x = -Math.PI * 0.35;
+      this.reactorInnerRing.rotation.z = -t * 1.65;
+      this.reactorCore.rotation.y = t * 2.1;
+      this.reactorCore.rotation.x = t * 1.3;
+      const bm = this.reactorBeam.material as THREE.MeshBasicMaterial;
+      bm.opacity = paused ? 0.05 : 0.14 + 0.08 * Math.sin(t * 5.0);
     }
   }
 }

@@ -181,7 +181,7 @@ export class UndergroundRoom {
       }
     };
 
-    addHangingSign(0, 3.68, 1.55, 0, 2.55, 0.52, 'PACK LOT 01 ▼', 'AETHER CHRONICLE // 1,000,000 PACKS');
+    addHangingSign(0, 3.68, 1.55, 0, 2.55, 0.52, 'PACK LOT 01 ▼', 'AETHER CHRONICLE // 10,000,000 PACKS');
     addHangingSign(3.6, 3.45, 2.2, -0.35, 2.15, 0.48, 'BUYBACK CHUTE ▶', '売却ボックス / 換金投入口');
     addHangingSign(-3.8, 3.45, -0.5, Math.PI / 2 - 0.15, 2.15, 0.48, '◀ SHOWCASE', 'COLLECTION GALLERY');
 
@@ -302,7 +302,7 @@ export class UndergroundRoom {
     wnCtx.textBaseline = 'middle';
     wnCtx.fillText('LOT // 01', 256, 68);
     wnCtx.font = '700 24px "JetBrains Mono", monospace';
-    wnCtx.fillText('OMEGA PACK: 1 / 1,000,000', 256, 126);
+    wnCtx.fillText('OMEGA PACK: 1 / 10,000,000', 256, 126);
     const wnTex = new THREE.CanvasTexture(wallNoCanvas);
     wnTex.colorSpace = THREE.SRGBColorSpace;
     const wallSign = new THREE.Mesh(
@@ -364,11 +364,11 @@ export class UndergroundRoom {
       ctx.textAlign = 'right';
       ctx.fillText('TARGET: Ω 0001/0001', w - 44, 30);
 
-      // 巨大残パック数値
-      ctx.fillStyle = remainingPacks < 50_000 ? '#facc15' : '#f8fafc';
-      ctx.font = '700 108px "JetBrains Mono", monospace';
+      // 巨大残パック数値（8桁 10,000,000 でも美しく収まる）
+      ctx.fillStyle = remainingPacks < 250_000 ? '#facc15' : '#f8fafc';
+      ctx.font = '700 94px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(formatNumber(remainingPacks), 44, 72);
+      ctx.fillText(formatNumber(remainingPacks), 44, 78);
 
       // 進捗バー
       const pct = Math.max(0, Math.min(1, remainingPacks / TOTAL_PACKS));
@@ -385,7 +385,7 @@ export class UndergroundRoom {
 
       ctx.fillStyle = '#a7f3d0';
       ctx.textAlign = 'right';
-      ctx.fillText(`DEX: ${discoveredCount} / 1,000`, w - 44, 248);
+      ctx.fillText(`DEX: ${discoveredCount.toLocaleString('ja-JP')} / 10,000`, w - 44, 248);
     }
 
     this.boardTexture.needsUpdate = true;

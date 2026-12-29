@@ -5,14 +5,19 @@ import { getPriceMultiplier } from '../../game/economy';
 import { useGameStore } from '../../game/store';
 import {
   ATTRIBUTE_META,
+  CHAPTER_META,
   RARITY_META,
   RARITY_ORDER,
+  RARITY_TIER,
   type Attribute,
   type Rarity,
 } from '../../types/card';
+import { TOTAL_CARDS } from '../../types/game';
 import { assetUrl } from '../../utils/assetUrl';
 
 const PAGE_SIZE = 48;
+
+type SortMode = 'id' | 'rarity_desc' | 'count_desc';
 
 export function CollectionModal() {
   const activeDrawer = useGameStore((s) => s.activeDrawer);
@@ -20,21 +25,33 @@ export function CollectionModal() {
   const discovered = useGameStore((s) => s.discovered);
   const discoveredFoil = useGameStore((s) => s.discoveredFoil);
   const countsByCard = useGameStore((s) => s.countsByCard);
-  const upgrades = useGameStore((s) => s.upgrades);
   const openCardModal = useGameStore((s) => s.openCardModal);
 
   const [query, setQuery] = useState('');
+  const [chapterFilter, setChapterFilter] = useState<number>(0); // 0 = ALL
   const [rarityFilter, setRarityFilter] = useState<Rarity | 'ALL'>('ALL');
   const [attrFilter, setAttrFilter] = useState<Attribute | 'ALL'>('ALL');
   const [ownFilter, setOwnFilter] = useState<'ALL' | 'OWNED' | 'MISSING' | 'FOIL'>('ALL');
+  const [sortMode, setSortMode] = useState<SortMode>('id');
   const [page, setPage] = useState(0);
 
   const discoveredSet = useMemo(() => new Set(discovered), [discovered]);
   const foilSet = useMemo(() => new Set(discoveredFoil), [discoveredFoil]);
 
+  // 章ごとの発見数集計（1..10）
+  const chapterCounts = useMemo(() => {
+    const arr = new Array<number>(11).fill(0);
+    for (const id of discovered) {
+      const ch = Math.ceil(id / 1000);
+      if (ch >= 1 && ch <= 10) arr[ch] += 1;
+    }
+    return arr;
+  }, [discovered]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return CARD_CATALOG.filter((c) => {
+    const list = CARD_CATALOG.filter((c) => {
+      if (chapterFilter !== 0 && c.chapter !== chapterFilter) return false;
       if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
       if (attrFilter !== 'ALL' && c.attribute !== attrFilter) return false;
       const owned = discoveredSet.has(c.id);
@@ -46,12 +63,24 @@ export function CollectionModal() {
         return (
           c.nameJa.toLowerCase().includes(q) ||
           c.nameEn.toLowerCase().includes(q) ||
-          c.code.toLowerCase().includes(q)
+          c.code.toLowerCase().includes(q) ||
+          String(c.id).includes(q)
         );
       }
       return true;
     });
-  }, [query, rarityFilter, attrFilter, ownFilter, discoveredSet, foilSet]);
+
+    if (sortMode === 'rarity_desc') {
+      list.sort(
+        (a, b) => RARITY_TIER[b.rarity] - RARITY_TIER[a.rarity] || a.id - b.id
+      );
+    } else if (sortMode === 'count_desc') {
+      list.sort(
+        (a, b) => (countsByCard[b.id] ?? 0) - (countsByCard[a.id] ?? 0) || a.id - b.id
+      );
+    }
+    return list;
+  }, [query, chapterFilter, rarityFilter, attrFilter, ownFilter, sortMode, discoveredSet, foilSet, countsByCard]);
 
   if (activeDrawer !== 'collection') return null;
 
@@ -59,7 +88,6 @@ export function CollectionModal() {
   const safePage = Math.min(page, totalPages - 1);
   const slice = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const dexBonusPct = Math.round((getPriceMultiplier(discovered.length, []) - 1) * 100);
-  void upgrades;
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-5 bg-black/55 backdrop-blur-[2px]">
@@ -68,15 +96,16 @@ export function CollectionModal() {
         <div className="bg-[#111315] text-white px-4 py-3 flex items-center justify-between gap-3">
           <div>
             <div className="text-[10px] font-mono-tech text-yellow-400 tracking-widest">
-              AETHER CHRONICLE // ARCHIVE DEX
+              AETHER CHRONICLE // ARCHIVE DEX (10 CHAPTERS)
             </div>
             <div className="flex items-baseline gap-3 flex-wrap">
               <h2 className="text-base sm:text-lg font-black">カード図鑑</h2>
               <span className="text-xs font-mono-tech text-emerald-300 font-bold">
-                発見 {discovered.length} / 1,000 ({(discovered.length / 10).toFixed(1)}%)
+                発見 {discovered.length.toLocaleString()} / {TOTAL_CARDS.toLocaleString()} (
+                {((discovered.length / TOTAL_CARDS) * 100).toFixed(2)}%)
               </span>
               <span className="text-xs font-mono-tech text-yellow-300">
-                ★フォイル {discoveredFoil.length}
+                ★フォイル {discoveredFoil.length.toLocaleString()}
               </span>
               <span className="text-[11px] font-mono-tech text-sky-300">
                 図鑑ボーナス: 売却額 +{dexBonusPct}%
@@ -93,10 +122,52 @@ export function CollectionModal() {
           </button>
         </div>
 
-        {/* フィルタバー */}
-        <div className="p-2.5 sm:p-3 bg-white border-b-2 border-[#111315] space-y-2">
+        {/* 10章タブバー */}
+        <div className="px-2.5 py-2 bg-neutral-100 border-b border-neutral-300 flex items-center gap-1.5 overflow-x-auto facility-scroll">
+          <button
+            type="button"
+            onClick={() => {
+              setChapterFilter(0);
+              setPage(0);
+            }}
+            className={`shrink-0 px-2.5 py-1 text-[10px] font-mono-tech font-bold border cursor-pointer transition ${
+              chapterFilter === 0
+                ? 'bg-[#111315] text-yellow-400 border-[#111315]'
+                : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111315]'
+            }`}
+          >
+            全章 ({discovered.length.toLocaleString()})
+          </button>
+          {CHAPTER_META.map((ch) => {
+            const active = chapterFilter === ch.chapter;
+            const found = chapterCounts[ch.chapter];
+            return (
+              <button
+                key={ch.chapter}
+                type="button"
+                onClick={() => {
+                  setChapterFilter(ch.chapter);
+                  setPage(0);
+                }}
+                className={`shrink-0 px-2 py-1 text-[10px] font-bold border cursor-pointer transition flex items-center gap-1 ${
+                  active
+                    ? 'bg-yellow-400 text-[#111315] border-[#111315]'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111315]'
+                }`}
+                title={`${ch.nameJa} (${ch.nameEn})`}
+              >
+                <span className="font-mono-tech">{ch.code}</span>
+                <span className="hidden md:inline text-[9px] font-normal">{ch.nameJa}</span>
+                <span className="font-mono-tech text-[9px] opacity-75">{found}/1000</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* フィルタ & ソートバー */}
+        <div className="p-2.5 sm:p-3 bg-white border-b-2 border-[#111315]">
           <div className="flex flex-wrap gap-2 items-center">
-            <div className="relative flex-1 min-w-[160px]">
+            <div className="relative flex-1 min-w-[150px]">
               <Search className="w-4 h-4 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -105,7 +176,7 @@ export function CollectionModal() {
                   setQuery(e.target.value);
                   setPage(0);
                 }}
-                placeholder="カード名・英語名・AC01-xxxx で検索..."
+                placeholder="カード名・英語名・S01-0001 で検索..."
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-neutral-100 border border-neutral-300 focus:border-[#111315] focus:outline-none"
               />
             </div>
@@ -116,9 +187,9 @@ export function CollectionModal() {
                 setRarityFilter(e.target.value as Rarity | 'ALL');
                 setPage(0);
               }}
-              className="px-2.5 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+              className="px-2 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
             >
-              <option value="ALL">全レアリティ</option>
+              <option value="ALL">全レア (9)</option>
               {RARITY_ORDER.map((r) => (
                 <option key={r} value={r}>
                   {RARITY_META[r].label} ({RARITY_META[r].targetCount})
@@ -132,7 +203,7 @@ export function CollectionModal() {
                 setAttrFilter(e.target.value as Attribute | 'ALL');
                 setPage(0);
               }}
-              className="px-2.5 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+              className="px-2 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
             >
               <option value="ALL">全属性</option>
               {(Object.keys(ATTRIBUTE_META) as Attribute[]).map((a) => (
@@ -148,12 +219,25 @@ export function CollectionModal() {
                 setOwnFilter(e.target.value as typeof ownFilter);
                 setPage(0);
               }}
-              className="px-2.5 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+              className="px-2 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
             >
               <option value="ALL">すべて</option>
               <option value="OWNED">発見済み</option>
               <option value="MISSING">未発見</option>
               <option value="FOIL">フォイル所持</option>
+            </select>
+
+            <select
+              value={sortMode}
+              onChange={(e) => {
+                setSortMode(e.target.value as SortMode);
+                setPage(0);
+              }}
+              className="px-2 py-1.5 text-xs font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+            >
+              <option value="id">番号順</option>
+              <option value="rarity_desc">レア高い順</option>
+              <option value="count_desc">入手枚数順</option>
             </select>
           </div>
         </div>
@@ -222,7 +306,7 @@ export function CollectionModal() {
                             {c.nameJa}
                           </div>
                           <div className="flex items-center justify-between text-[8px] font-mono-tech text-neutral-300 mt-0.5">
-                            <span>#{String(c.id).padStart(4, '0')}</span>
+                            <span>{c.code}</span>
                             <span>×{cnt}</span>
                           </div>
                         </div>
@@ -230,9 +314,7 @@ export function CollectionModal() {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center p-1 text-neutral-400">
                         <Lock className="w-4 h-4 mb-1 opacity-60" />
-                        <div className="text-[9px] font-mono-tech font-bold">
-                          #{String(c.id).padStart(4, '0')}
-                        </div>
+                        <div className="text-[8px] font-mono-tech font-bold">{c.code}</div>
                         <div className="text-[8px] font-mono-tech">{rar.label}</div>
                       </div>
                     )}
@@ -246,7 +328,9 @@ export function CollectionModal() {
         {/* ページングフッター */}
         <div className="px-4 py-2.5 bg-white border-t-2 border-[#111315] flex items-center justify-between text-xs font-mono-tech pb-safe">
           <div className="text-neutral-600">
-            {filtered.length} 件中 {safePage * PAGE_SIZE + 1}〜{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)}
+            {filtered.length.toLocaleString()} 件中{' '}
+            {(safePage * PAGE_SIZE + 1).toLocaleString()}〜
+            {Math.min((safePage + 1) * PAGE_SIZE, filtered.length).toLocaleString()}
           </div>
           <div className="flex items-center gap-2">
             <button

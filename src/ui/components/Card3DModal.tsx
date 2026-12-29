@@ -12,6 +12,8 @@ import { soundEngine } from '../../audio/soundEngine';
 export function Card3DModal() {
   const cardId = useGameStore((s) => s.selectedCardIdForModal);
   const isFoilModal = useGameStore((s) => s.selectedCardFoilForModal);
+  const screen = useGameStore((s) => s.screen);
+  const omegaArchive = useGameStore((s) => s.omegaArchive);
   const openCardModal = useGameStore((s) => s.openCardModal);
   const discovered = useGameStore((s) => s.discovered);
   const discoveredFoil = useGameStore((s) => s.discoveredFoil);
@@ -56,9 +58,9 @@ export function Card3DModal() {
   const attr = ATTRIBUTE_META[card.attribute];
   const cat = CATEGORY_META[card.category];
   const hasFoil = discoveredFoil.includes(cardId);
-  const count = countsByCard[cardId] ?? 0;
-  const sellVal = computeCardSellPrice(card.rarity, useFoilView, discovered.length, upgrades);
   const isOmega = card.rarity === 'OMEGA';
+  const count = isOmega ? (omegaArchive.collected[cardId]?.count ?? 0) : (countsByCard[cardId] ?? 0);
+  const sellVal = computeCardSellPrice(card.rarity, useFoilView, discovered.length, upgrades);
 
   const handleMove = (clientX: number, clientY: number) => {
     const el = cardBoxRef.current;
@@ -75,7 +77,7 @@ export function Card3DModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/78 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/78 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={() => openCardModal(null)} />
 
       <div className="relative z-10 w-full max-w-3xl flex flex-col md:flex-row items-center gap-5 md:gap-8 bg-[#0f131a]/95 border-2 border-neutral-600 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto facility-scroll">
@@ -120,7 +122,12 @@ export function Card3DModal() {
             )}
 
             {/* リアルタイムホログラムグレアオーバーレイ */}
-            {(useFoilView || isOmega || card.rarity === 'SEC' || card.rarity === 'UR' || card.rarity === 'SSR') && (
+            {(useFoilView ||
+              isOmega ||
+              card.rarity === 'SEC' ||
+              card.rarity === 'LR' ||
+              card.rarity === 'UR' ||
+              card.rarity === 'SSR') && (
               <div
                 className="absolute inset-0 pointer-events-none mix-blend-screen"
                 style={{
@@ -217,47 +224,49 @@ export function Card3DModal() {
             </div>
           )}
 
-          {/* 壁面ショーケース展示設定 */}
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => setShowSlotPicker((v) => !v)}
-              className="w-full py-2.5 px-4 bg-yellow-400 hover:bg-yellow-300 text-[#111315] font-black text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition"
-            >
-              <Frame className="w-4 h-4" />
-              壁面ショーケースに飾る（枠 1〜12）
-            </button>
+          {/* 壁面ショーケース展示設定（プレイ中のみ表示） */}
+          {screen === 'playing' && (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => setShowSlotPicker((v) => !v)}
+                className="w-full py-2.5 px-4 bg-yellow-400 hover:bg-yellow-300 text-[#111315] font-black text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <Frame className="w-4 h-4" />
+                壁面ショーケースに飾る（枠 1〜12）
+              </button>
 
-            {showSlotPicker && (
-              <div className="mt-2 grid grid-cols-6 gap-1.5">
-                {Array.from({ length: SHOWCASE_SLOTS }, (_, idx) => {
-                  const occupied = showcase[idx];
-                  const isThis = occupied === cardId;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.unlock();
-                        soundEngine.playPurchase();
-                        setShowcaseSlot(idx, cardId, useFoilView || isOmega);
-                        setShowSlotPicker(false);
-                      }}
-                      className={`py-2 text-xs font-mono-tech font-bold border cursor-pointer flex items-center justify-center ${
-                        isThis
-                          ? 'bg-emerald-500 text-white border-emerald-400'
-                          : occupied !== null
-                            ? 'bg-white/15 text-amber-300 border-neutral-500 hover:bg-white/25'
-                            : 'bg-white/5 text-white border-neutral-600 hover:bg-white/20'
-                      }`}
-                    >
-                      {isThis ? <Check className="w-3.5 h-3.5" /> : idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+              {showSlotPicker && (
+                <div className="mt-2 grid grid-cols-6 gap-1.5">
+                  {Array.from({ length: SHOWCASE_SLOTS }, (_, idx) => {
+                    const occupied = showcase[idx];
+                    const isThis = occupied === cardId;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.unlock();
+                          soundEngine.playPurchase();
+                          setShowcaseSlot(idx, cardId, useFoilView || isOmega);
+                          setShowSlotPicker(false);
+                        }}
+                        className={`py-2 text-xs font-mono-tech font-bold border cursor-pointer flex items-center justify-center ${
+                          isThis
+                            ? 'bg-emerald-500 text-white border-emerald-400'
+                            : occupied !== null
+                              ? 'bg-white/15 text-amber-300 border-neutral-500 hover:bg-white/25'
+                              : 'bg-white/5 text-white border-neutral-600 hover:bg-white/20'
+                        }`}
+                      >
+                        {isThis ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

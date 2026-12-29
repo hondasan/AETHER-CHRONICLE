@@ -387,7 +387,7 @@ export function createBoosterPackTexture(isOmega = false): THREE.CanvasTexture {
     ctx.fillText('OMEGA ARCHIVE', w / 2, h - 120);
   } else {
     ctx.font = '700 18px "JetBrains Mono", monospace';
-    ctx.fillText('CONTAINS 1 OF 1,000 TYPES', w / 2, h - 134);
+    ctx.fillText('CONTAINS 1 OF 10,000 TYPES', w / 2, h - 134);
   }
 
   // 斜めメタリック光沢

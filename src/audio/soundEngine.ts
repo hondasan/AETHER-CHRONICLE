@@ -247,13 +247,14 @@ class SoundEngine {
       SR: [523.25, 659.25, 987.77, 1318.5],
       SSR: [523.25, 659.25, 783.99, 1046.5, 1318.5],
       UR: [440, 554.37, 659.25, 880, 1108.73, 1318.5, 1760],
+      LR: [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66, 1568, 1975.53],
       SEC: [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1568],
     };
 
     const freqs = seqMap[rarity];
     if (!freqs) return;
 
-    const isBig = rarity === 'UR' || rarity === 'SEC';
+    const isBig = rarity === 'UR' || rarity === 'LR' || rarity === 'SEC';
     freqs.forEach((f, idx) => {
       if (!this.ctx || !this.masterGain) return;
       const t = now + idx * (isBig ? 0.075 : 0.055);

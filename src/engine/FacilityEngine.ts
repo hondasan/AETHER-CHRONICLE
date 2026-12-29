@@ -105,7 +105,7 @@ export class FacilityEngine {
           if (hasOmega) {
             soundEngine.playOmegaReveal();
           } else {
-            const rank = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC', 'OMEGA'];
+            const rank = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC', 'OMEGA'];
             let best = 'C' as ReturnType<typeof getCardById>['rarity'];
             cards.forEach((c) => {
               const r = getCardById(c.cardId).rarity;
@@ -116,7 +116,10 @@ export class FacilityEngine {
         },
         onCardSold: (pulled, _isBulk, earned) => {
           const r = getCardById(pulled.cardId).rarity;
-          this.sellBox.pulseSell(earned, r === 'SR' || r === 'SSR' || r === 'UR' || r === 'SEC');
+          this.sellBox.pulseSell(
+            earned,
+            r === 'SR' || r === 'SSR' || r === 'UR' || r === 'LR' || r === 'SEC'
+          );
           soundEngine.playSellBoxAccept(earned);
         },
         onProtectToggled: () => soundEngine.playClick(),
@@ -294,6 +297,13 @@ export class FacilityEngine {
     if (s.omegaPending && !this.lastOmegaPending) {
       soundEngine.playOmegaAlert();
       this.manualRig.triggerOmegaClimaxPack();
+    } else if (
+      !s.omegaPending &&
+      s.manualPhase === 'idle' &&
+      (this.manualRig.getMode() === 'omega_hold' || this.manualRig.getMode() === 'omega_reveal')
+    ) {
+      // ニューゲーム等でリセットされたら3Dの黄金パックも確実に片付ける
+      this.manualRig.resetToIdle();
     }
     this.lastOmegaPending = s.omegaPending;
 

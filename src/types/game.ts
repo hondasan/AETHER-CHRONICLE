@@ -15,7 +15,10 @@ export type MachineId =
   | 'conveyor'
   | 'optical_scanner'
   | 'vacuum_hopper'
-  | 'industrial_plant';
+  | 'industrial_plant'
+  | 'centrifuge'
+  | 'laser_array'
+  | 'archive_reactor';
 
 export interface MachineDefinition {
   id: MachineId;
@@ -37,6 +40,7 @@ export type UpgradeId =
   | 'grab_5'
   | 'grab_10'
   | 'grab_25'
+  | 'grab_100'
   | 'staff_training_1'
   | 'staff_training_2'
   | 'cutter_oc_1'
@@ -45,11 +49,16 @@ export type UpgradeId =
   | 'scanner_oc_1'
   | 'hopper_oc_1'
   | 'plant_oc_1'
+  | 'centrifuge_oc_1'
+  | 'laser_oc_1'
+  | 'reactor_oc_1'
   | 'buyer_route_1'
   | 'buyer_route_2'
   | 'buyer_route_3'
+  | 'buyer_route_4'
   | 'foil_light_1'
-  | 'foil_light_2';
+  | 'foil_light_2'
+  | 'foil_light_3';
 
 export interface UpgradeDefinition {
   id: UpgradeId;
@@ -73,12 +82,27 @@ export interface ToastItem {
   timestamp: number;
 }
 
+export interface OmegaArchiveEntry {
+  count: number;
+  firstFoundAt: number;
+  bestPackIndex: number;
+}
+
+export interface OmegaArchiveData {
+  version: 1;
+  collected: Record<number, OmegaArchiveEntry>;
+  totalClears: number;
+}
+
 export interface ClearStats {
   mode: GameMode;
   clearedAt: number;
   playTimeSeconds: number;
   totalOpenedPacks: number;
   omegaPackIndex: number;
+  omegaCardId: number;
+  isNewOmegaInArchive: boolean;
+  omegaFoundCount: number;
   totalEarnedMoney: number;
   discoveredCount: number;
   foilDiscoveredCount: number;
@@ -86,8 +110,8 @@ export interface ClearStats {
   autoOpenedPacks: number;
 }
 
-export interface SaveDataV1 {
-  version: 1;
+export interface SaveDataV2 {
+  version: 2;
   mode: GameMode;
   money: number;
   totalEarnedMoney: number;
@@ -95,6 +119,7 @@ export interface SaveDataV1 {
   manualOpenedPacks: number;
   autoOpenedPacks: number;
   omegaPackIndex: number;
+  targetOmegaCardId: number;
   omegaPending: boolean;
   cleared: boolean;
   clearStats: ClearStats | null;
@@ -103,7 +128,7 @@ export interface SaveDataV1 {
   machines: Record<MachineId, number>;
   upgrades: UpgradeId[];
   autoProtectSR: boolean;
-  discovered: number[]; // card IDs
+  discovered: number[]; // card IDs (1..10000)
   discoveredFoil: number[]; // card IDs found as foil
   countsByCard: Record<number, number>; // total pulled count per card
   showcase: (number | null)[]; // 12 wall slots
@@ -119,9 +144,14 @@ export interface GameSettings {
   quality: QualityLevel;
 }
 
-export const TOTAL_PACKS = 1_000_000;
+export const TOTAL_PACKS = 10_000_000;
+export const TOTAL_CARDS = 10_000;
 export const CARDS_PER_PACK = 5;
 export const SHOWCASE_SLOTS = 12;
-export const OMEGA_CARD_ID = 1000;
-export const STANDARD_OMEGA_MIN = 650_000;
-export const STANDARD_OMEGA_MAX = 985_000;
+export const OMEGA_CARD_ID = 10_000;
+export const OMEGA_CARD_IDS: number[] = [
+  10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010,
+];
+export const OMEGA_TOTAL_COUNT = OMEGA_CARD_IDS.length;
+export const STANDARD_OMEGA_MIN = 6_500_000;
+export const STANDARD_OMEGA_MAX = 9_850_000;

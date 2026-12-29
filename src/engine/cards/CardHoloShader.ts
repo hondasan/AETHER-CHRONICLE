@@ -17,7 +17,7 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uTime;
-  uniform float uRarityTier; // 0:C, 1:UC, 2:R, 3:SR, 4:SSR, 5:UR, 6:SEC, 7:OMEGA
+  uniform float uRarityTier; // 0:C, 1:UC, 2:R, 3:SR, 4:SSR, 5:UR, 6:LR, 7:SEC, 8:OMEGA
   uniform float uIsFoil;     // 0.0 or 1.0
   uniform vec2 uHoverTilt;   // -1..1 simulated tilt bias
   uniform float uOpacity;
@@ -74,23 +74,29 @@ const FRAGMENT_SHADER = /* glsl */ `
       color += rainbow * spark * sparkTwinkle * (0.35 + uIsFoil * 0.45) * (uRarityTier >= 4.0 ? 1.4 : 0.8);
     }
 
-    // UR / SEC / OMEGA の特別金箔スペキュラ & パルスエッジ
-    if (uRarityTier >= 5.0) {
+    // UR / LR / SEC / OMEGA の特別金箔・プラチナスペキュラ & パルスエッジ
+    if (uRarityTier >= 4.5) {
       float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
       float rim = 1.0 - smoothstep(0.0, 0.055, edgeDist);
       float pulse = 0.65 + 0.35 * sin(uTime * 3.2 + (vUv.x + vUv.y) * 8.0);
 
-      if (uRarityTier >= 6.5) {
+      if (uRarityTier >= 7.5) {
         // OMEGA (0001/0001) 神話級プリズムゴールド＆白金輝き
         vec3 omegaGlow = hsv2rgb(vec3(fract(uTime * 0.18 + vUv.y * 0.6 + angle.x * 0.35), 0.45, 1.0));
         vec3 gold = vec3(1.0, 0.88, 0.46);
         color += mix(gold, omegaGlow, 0.42) * rim * pulse * 0.85;
         color += gold * fresnel * 0.36;
-      } else if (uRarityTier >= 5.5) {
+      } else if (uRarityTier >= 6.5) {
         // SEC 深紅 & ローズゴールドリム
         vec3 crimson = vec3(1.0, 0.36, 0.52);
         color += crimson * rim * pulse * 0.65;
         color += vec3(1.0, 0.72, 0.78) * fresnel * 0.22;
+      } else if (uRarityTier >= 5.5) {
+        // LR (レジェンドレア) プラチナ & ロイヤルパープルリム
+        vec3 royal = vec3(0.91, 0.47, 0.98);
+        vec3 plat = vec3(0.94, 0.96, 1.0);
+        color += mix(royal, plat, 0.45 + 0.25 * sin(uTime * 4.0 + vUv.x * 6.0)) * rim * pulse * 0.62;
+        color += royal * fresnel * 0.24;
       } else {
         // UR 黄金箔エッジ
         vec3 gold = vec3(1.0, 0.82, 0.36);

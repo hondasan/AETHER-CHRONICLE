@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { getCardById } from '../../data/cardCatalog';
+import { getCardById, isOmegaCardId } from '../../data/cardCatalog';
 import { RARITY_META, RARITY_TIER, type PulledCard } from '../../types/card';
-import { OMEGA_CARD_ID } from '../../types/game';
 import { createCardHoloMaterial, getCardBackTexture } from '../cards/CardHoloShader';
 import { getCardTexture } from '../cards/CardTextureCompositor';
 
@@ -265,7 +264,7 @@ export class ManualOpenRig {
   public triggerSellOne(): number {
     if (this.mode !== 'revealed') return 0;
     const targetCard = this.handMeshes.find(
-      (h) => !h.pulled.protected && h.pulled.cardId !== OMEGA_CARD_ID
+      (h) => !h.pulled.protected && !isOmegaCardId(h.pulled.cardId)
     );
     if (!targetCard) return 0;
     const soldAmount = this.cb.onSellCardData(targetCard.pulled.uid);
@@ -288,7 +287,7 @@ export class ManualOpenRig {
 
     const remaining: HandCardMesh[] = [];
     for (const h of this.handMeshes) {
-      if (h.pulled.cardId === OMEGA_CARD_ID || (h.pulled.protected && result.count > 0)) {
+      if (isOmegaCardId(h.pulled.cardId) || (h.pulled.protected && result.count > 0)) {
         remaining.push(h);
         continue;
       }
@@ -445,7 +444,7 @@ export class ManualOpenRig {
 
       // 短いタップ = 保護ロック切替
       if (totalDist < 0.055 && elapsedMs < 280) {
-        if (card.pulled.cardId !== OMEGA_CARD_ID) {
+        if (!isOmegaCardId(card.pulled.cardId)) {
           card.pulled.protected = !card.pulled.protected;
           this.cb.onProtectToggled(card.pulled.uid);
         }
@@ -454,7 +453,7 @@ export class ManualOpenRig {
 
       // 下方向または右方向へフリック/ドロップしたら売却ボックスへ放り込む！
       const movedToSell = ndcY < -0.18 || ndcX > 0.28 || totalDist > 0.22;
-      if (movedToSell && !card.pulled.protected && card.pulled.cardId !== OMEGA_CARD_ID) {
+      if (movedToSell && !card.pulled.protected && !isOmegaCardId(card.pulled.cardId)) {
         if (this.cb.canBulkFlick() && totalDist > 0.36 && ndcX > 0.15) {
           this.triggerSellAll();
         } else {
@@ -493,7 +492,7 @@ export class ManualOpenRig {
     } else {
       const hasHigh = cards.some((c) => {
         const r = getCardById(c.cardId).rarity;
-        return r === 'SR' || r === 'SSR' || r === 'UR' || r === 'SEC';
+        return r === 'SR' || r === 'SSR' || r === 'UR' || r === 'LR' || r === 'SEC';
       });
       this.cb.onPlayBurst(burstPos, hasHigh ? 32 : 16, hasHigh ? 0xfacc15 : 0x7dd3fc, hasHigh ? 3.0 : 2.2);
       this.mode = 'revealed';
@@ -623,11 +622,21 @@ export class ManualOpenRig {
         this.group.remove(h.group);
         h.frontMat.dispose();
         const r = getCardById(h.pulled.cardId).rarity;
-        const col = r === 'SSR' || r === 'UR' || r === 'SEC' ? 0xfacc15 : 0x4ade80;
+        const col =
+          r === 'SSR' || r === 'UR' || r === 'LR' || r === 'SEC' ? 0xfacc15 : 0x4ade80;
         this.cb.onPlayBurst(target, isBulk ? 6 : 10, col, 1.8);
         this.cb.onCardSold(h.pulled, isBulk, earnedAmount);
       },
     });
+  }
+
+  public resetToIdle() {
+    this.mode = 'idle';
+    this.ripProgress = 0;
+    this.stripFlying = false;
+    this.packGroup.visible = false;
+    this.ripGuideMesh.visible = false;
+    this.clearHandVisuals();
   }
 
   public clearHandVisuals() {
@@ -684,7 +693,7 @@ export class ManualOpenRig {
         }
 
         if (!h.dragging) {
-          const isOmegaCard = h.pulled.cardId === OMEGA_CARD_ID;
+          const isOmegaCard = isOmegaCardId(h.pulled.cardId);
           const hoverLift = this.hoveredCard === h ? 0.08 : 0;
           const desired = h.targetPos.clone();
           desired.y += hoverLift + Math.sin(elapsed * 1.8 + i) * (isOmegaCard ? 0.03 : 0.008);
@@ -708,7 +717,7 @@ export class ManualOpenRig {
           if (h.revealDelay <= 0) {
             h.revealed = true;
             const r = getCardById(h.pulled.cardId).rarity;
-            if (r === 'SSR' || r === 'UR' || r === 'SEC') {
+            if (r === 'SSR' || r === 'UR' || r === 'LR' || r === 'SEC') {
               const color = RARITY_META[r].color;
               this.cb.onPlayBurst(h.group.position, 22, new THREE.Color(color).getHex(), 2.4);
             }

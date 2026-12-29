@@ -1,9 +1,10 @@
 import { create } from 'zustand';
-import { getCardById } from '../data/cardCatalog';
+import { getCardById, isOmegaCardId } from '../data/cardCatalog';
 import { MACHINES, UPGRADE_MAP } from '../data/upgrades';
 import type { PulledCard, Rarity } from '../types/card';
 import {
   OMEGA_CARD_ID,
+  OMEGA_CARD_IDS,
   SHOWCASE_SLOTS,
   STANDARD_OMEGA_MAX,
   STANDARD_OMEGA_MIN,
@@ -13,8 +14,9 @@ import {
   type GameMode,
   type GameSettings,
   type MachineId,
+  type OmegaArchiveData,
   type QualityLevel,
-  type SaveDataV1,
+  type SaveDataV2,
   type ScreenMode,
   type ToastItem,
   type UpgradeId,
@@ -28,7 +30,36 @@ import {
 import { pullSinglePack, simulatePackBatch } from './packSimulator';
 import { createOmegaPackIndex, SeededRng } from './rng';
 
-const SAVE_KEY = 'pack0001_save_v1';
+const SAVE_KEY = 'pack0001_save_v2';
+const OMEGA_ARCHIVE_KEY = 'pack0001_omega_archive_v1';
+
+function emptyOmegaArchive(): OmegaArchiveData {
+  return { version: 1, collected: {}, totalClears: 0 };
+}
+
+function loadOmegaArchive(): OmegaArchiveData {
+  try {
+    const raw = localStorage.getItem(OMEGA_ARCHIVE_KEY);
+    if (!raw) return emptyOmegaArchive();
+    const parsed = JSON.parse(raw) as OmegaArchiveData;
+    if (!parsed || parsed.version !== 1) return emptyOmegaArchive();
+    return {
+      version: 1,
+      collected: parsed.collected ?? {},
+      totalClears: parsed.totalClears ?? 0,
+    };
+  } catch {
+    return emptyOmegaArchive();
+  }
+}
+
+function saveOmegaArchive(archive: OmegaArchiveData) {
+  try {
+    localStorage.setItem(OMEGA_ARCHIVE_KEY, JSON.stringify(archive));
+  } catch {
+    // ignore
+  }
+}
 
 function detectDefaultQuality(): QualityLevel {
   if (typeof window === 'undefined') return 'high';
@@ -45,11 +76,14 @@ function emptyMachines(): Record<MachineId, number> {
     optical_scanner: 0,
     vacuum_hopper: 0,
     industrial_plant: 0,
+    centrifuge: 0,
+    laser_array: 0,
+    archive_reactor: 0,
   };
 }
 
 function emptyRarityCounts(): Record<Rarity, number> {
-  return { C: 0, UC: 0, R: 0, SR: 0, SSR: 0, UR: 0, SEC: 0, OMEGA: 0 };
+  return { C: 0, UC: 0, R: 0, SR: 0, SSR: 0, UR: 0, LR: 0, SEC: 0, OMEGA: 0 };
 }
 
 function emptyShowcase(): (number | null)[] {
@@ -89,8 +123,11 @@ export interface GameState {
   manualOpenedPacks: number;
   autoOpenedPacks: number;
   omegaPackIndex: number;
+  targetOmegaCardId: number;
   omegaPending: boolean;
   omegaAlreadyPulled: boolean;
+  omegaArchive: OmegaArchiveData;
+  showOmegaDex: boolean;
   cleared: boolean;
   clearStats: ClearStats | null;
   playTimeSeconds: number;
@@ -127,6 +164,7 @@ export interface GameState {
   setCameraPreset: (preset: CameraPreset) => void;
   setActiveDrawer: (drawer: GameState['activeDrawer']) => void;
   openCardModal: (cardId: number | null, isFoil?: boolean) => void;
+  setShowOmegaDex: (open: boolean) => void;
   dismissToast: (id: string) => void;
   dismissSellPopup: (id: string) => void;
   updateSettings: (partial: Partial<GameSettings>) => void;
@@ -192,9 +230,9 @@ function makeToast(
   };
 }
 
-function serializeState(s: GameState): SaveDataV1 {
+function serializeState(s: GameState): SaveDataV2 {
   return {
-    version: 1,
+    version: 2,
     mode: s.mode,
     money: s.money,
     totalEarnedMoney: s.totalEarnedMoney,
@@ -202,6 +240,7 @@ function serializeState(s: GameState): SaveDataV1 {
     manualOpenedPacks: s.manualOpenedPacks,
     autoOpenedPacks: s.autoOpenedPacks,
     omegaPackIndex: s.omegaPackIndex,
+    targetOmegaCardId: s.targetOmegaCardId,
     omegaPending: s.omegaPending,
     cleared: s.cleared,
     clearStats: s.clearStats,
@@ -220,12 +259,12 @@ function serializeState(s: GameState): SaveDataV1 {
   };
 }
 
-function loadRawSave(): SaveDataV1 | null {
+function loadRawSave(): SaveDataV2 | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SaveDataV1;
-    if (!parsed || parsed.version !== 1) return null;
+    const parsed = JSON.parse(raw) as SaveDataV2;
+    if (!parsed || parsed.version !== 2) return null;
     return parsed;
   } catch {
     return null;
@@ -241,9 +280,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   openedPacks: 0,
   manualOpenedPacks: 0,
   autoOpenedPacks: 0,
-  omegaPackIndex: 820_000,
+  omegaPackIndex: 5_000_000,
+  targetOmegaCardId: OMEGA_CARD_ID,
   omegaPending: false,
   omegaAlreadyPulled: false,
+  omegaArchive: emptyOmegaArchive(),
+  showOmegaDex: false,
   cleared: false,
   clearStats: null,
   playTimeSeconds: 0,
@@ -272,21 +314,27 @@ export const useGameStore = create<GameState>((set, get) => ({
   autoPauseAlert: false,
 
   initFromStorage: () => {
+    const archive = loadOmegaArchive();
     const saved = loadRawSave();
     if (!saved) {
-      set({ hasSavedGame: false });
+      set({ hasSavedGame: false, omegaArchive: archive });
       return;
     }
     syncSets(saved.discovered ?? [], saved.discoveredFoil ?? []);
     set({
       hasSavedGame: true,
-      mode: saved.mode ?? 'standard',
+      omegaArchive: archive,
+      mode: saved.mode ?? 'random',
       money: saved.money ?? 0,
       totalEarnedMoney: saved.totalEarnedMoney ?? 0,
       openedPacks: saved.openedPacks ?? 0,
       manualOpenedPacks: saved.manualOpenedPacks ?? 0,
       autoOpenedPacks: saved.autoOpenedPacks ?? 0,
-      omegaPackIndex: saved.omegaPackIndex ?? 820_000,
+      omegaPackIndex: saved.omegaPackIndex ?? 5_000_000,
+      targetOmegaCardId:
+        saved.targetOmegaCardId && isOmegaCardId(saved.targetOmegaCardId)
+          ? saved.targetOmegaCardId
+          : OMEGA_CARD_ID,
       omegaPending: saved.omegaPending ?? false,
       omegaAlreadyPulled: saved.cleared ?? false,
       cleared: saved.cleared ?? false,
@@ -320,6 +368,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       STANDARD_OMEGA_MIN,
       STANDARD_OMEGA_MAX
     );
+    // 全11種の超ウルトラレアから完全ランダム選出（既所持でも出る＝被りあり）
+    const targetOmegaCardId = rng.pick(OMEGA_CARD_IDS);
     const keepSettings = get().settings;
     syncSets([], []);
     set({
@@ -332,7 +382,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       manualOpenedPacks: 0,
       autoOpenedPacks: 0,
       omegaPackIndex,
+      targetOmegaCardId,
       omegaPending: false,
+      showOmegaDex: false,
       omegaAlreadyPulled: false,
       cleared: false,
       clearStats: null,
@@ -385,6 +437,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   openCardModal: (cardId, isFoil = false) =>
     set({ selectedCardIdForModal: cardId, selectedCardFoilForModal: isFoil }),
+
+  setShowOmegaDex: (open) => set({ showOmegaDex: open }),
 
   dismissToast: (id) =>
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
@@ -480,7 +534,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         discoveredFoilSet: discoveredFoilSetCache,
         upgrades: s.upgrades,
         autoProtectSR: s.upgrades.includes('auto_protect_sr') ? s.autoProtectSR : false,
-      }
+      },
+      s.targetOmegaCardId
     );
 
     const nextDisc = [...s.discovered];
@@ -517,7 +572,13 @@ export const useGameStore = create<GameState>((set, get) => ({
         card.isNewFoil = false;
       }
 
-      if (def.rarity === 'SR' || def.rarity === 'SSR' || def.rarity === 'UR' || def.rarity === 'SEC') {
+      if (
+        def.rarity === 'SR' ||
+        def.rarity === 'SSR' ||
+        def.rarity === 'UR' ||
+        def.rarity === 'LR' ||
+        def.rarity === 'SEC'
+      ) {
         newToasts.push(makeToast(card.cardId, card.isFoil, card.isNew, card.sellPrice));
       }
     }
@@ -552,7 +613,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     set((s) => ({
       currentHand: s.currentHand.map((c) => {
         if (c.uid !== uid) return c;
-        if (c.cardId === OMEGA_CARD_ID) return c;
+        if (isOmegaCardId(c.cardId)) return c;
         return { ...c, protected: !c.protected };
       }),
     }));
@@ -561,7 +622,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   sellCardFromHand: (uid) => {
     const s = get();
     const target = s.currentHand.find((c) => c.uid === uid);
-    if (!target || target.protected || target.cardId === OMEGA_CARD_ID) return 0;
+    if (!target || target.protected || isOmegaCardId(target.cardId)) return 0;
 
     const def = getCardById(target.cardId);
     const earned = target.sellPrice + target.firstDiscoveryBonus;
@@ -596,11 +657,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     let isNewAny = false;
     let isFoilAny = false;
     let bestRarity: Rarity = 'C';
-    const order: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'SEC', 'OMEGA'];
+    const order: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC', 'OMEGA'];
 
     const kept: PulledCard[] = [];
     for (const c of s.currentHand) {
-      if (c.protected || c.cardId === OMEGA_CARD_ID) {
+      if (c.protected || isOmegaCardId(c.cardId)) {
         kept.push(c);
         continue;
       }
@@ -615,7 +676,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
 
     // 全部保護済みの場合は手札から外して図鑑にしまう（次パックへ進めるように）
-    const nextHand = count === 0 ? [] : kept.filter((c) => c.cardId === OMEGA_CARD_ID);
+    const nextHand = count === 0 ? [] : kept.filter((c) => isOmegaCardId(c.cardId));
     const nextPopups =
       earned > 0
         ? [
@@ -648,13 +709,35 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   completeOmegaEnding: () => {
     const s = get();
-    // 空いているショーケースの先頭枠に自動で OMEGA を飾る
+    const omegaId = isOmegaCardId(s.targetOmegaCardId) ? s.targetOmegaCardId : OMEGA_CARD_ID;
+
+    // 周回を跨いで永続保存される超ウルトラレア図鑑へ記録（被り回数もカウント）
+    const prevEntry = s.omegaArchive.collected[omegaId];
+    const isNewOmegaInArchive = !prevEntry;
+    const nextCount = (prevEntry?.count ?? 0) + 1;
+    const nextArchive: OmegaArchiveData = {
+      version: 1,
+      totalClears: s.omegaArchive.totalClears + 1,
+      collected: {
+        ...s.omegaArchive.collected,
+        [omegaId]: {
+          count: nextCount,
+          firstFoundAt: prevEntry?.firstFoundAt ?? Date.now(),
+          bestPackIndex: prevEntry
+            ? Math.min(prevEntry.bestPackIndex, s.omegaPackIndex)
+            : s.omegaPackIndex,
+        },
+      },
+    };
+    saveOmegaArchive(nextArchive);
+
+    // 空いているショーケースの先頭枠に自動で今回の超URを飾る
     const nextShowcase = [...s.showcase];
     const nextShowcaseFoil = [...s.showcaseFoil];
-    if (!nextShowcase.includes(OMEGA_CARD_ID)) {
+    if (!nextShowcase.includes(omegaId)) {
       const idx = nextShowcase.findIndex((v) => v === null);
       const targetIdx = idx >= 0 ? idx : 0;
-      nextShowcase[targetIdx] = OMEGA_CARD_ID;
+      nextShowcase[targetIdx] = omegaId;
       nextShowcaseFoil[targetIdx] = true;
     }
     const stats: ClearStats = {
@@ -663,6 +746,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       playTimeSeconds: s.playTimeSeconds,
       totalOpenedPacks: s.openedPacks,
       omegaPackIndex: s.omegaPackIndex,
+      omegaCardId: omegaId,
+      isNewOmegaInArchive,
+      omegaFoundCount: nextCount,
       totalEarnedMoney: s.totalEarnedMoney,
       discoveredCount: s.discovered.length,
       foilDiscoveredCount: s.discoveredFoil.length,
@@ -674,6 +760,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       omegaPending: false,
       omegaAlreadyPulled: true,
       autoPauseAlert: false,
+      omegaArchive: nextArchive,
       clearStats: stats,
       screen: 'cleared',
       manualPhase: 'idle',
@@ -834,8 +921,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   importSaveJson: (json) => {
     try {
-      const parsed = JSON.parse(json) as SaveDataV1;
-      if (!parsed || parsed.version !== 1) return false;
+      const parsed = JSON.parse(json) as SaveDataV2;
+      if (!parsed || parsed.version !== 2) return false;
       localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
       get().initFromStorage();
       get().continueGame();

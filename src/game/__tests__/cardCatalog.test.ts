@@ -1,16 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARD_CATALOG, CARD_MAP } from '../../data/cardCatalog';
+import { CARD_CATALOG, CARD_MAP, CARDS_BY_CHAPTER, OMEGA_CATALOG } from '../../data/cardCatalog';
 import { RARITY_META, type Rarity } from '../../types/card';
+import { OMEGA_CARD_ID, OMEGA_TOTAL_COUNT, TOTAL_CARDS } from '../../types/game';
 
-describe('CARD_CATALOG (1,000種マスター整合性)', () => {
-  it('総数がちょうど1,000種類である', () => {
-    expect(CARD_CATALOG.length).toBe(1000);
-    expect(CARD_MAP.size).toBe(1000);
+describe('CARD_CATALOG (10,000種・10章・9階層マスター整合性)', () => {
+  it('総数がちょうど10,000種類であり、10章各1,000種、OMEGA図鑑が全11種で構成される', () => {
+    expect(CARD_CATALOG.length).toBe(TOTAL_CARDS);
+    expect(OMEGA_CATALOG.length).toBe(OMEGA_TOTAL_COUNT);
+    expect(OMEGA_TOTAL_COUNT).toBe(11);
+    expect(CARD_MAP.size).toBe(TOTAL_CARDS + 10);
+    for (let ch = 1; ch <= 10; ch++) {
+      expect(CARDS_BY_CHAPTER[ch].length).toBe(1000);
+    }
   });
 
-  it('レアリティ別種類数が仕様通りに厳密一致する', () => {
+  it('9階層レアリティ別種類数が仕様通りに厳密一致する', () => {
     const counts: Record<Rarity, number> = {
       C: 0,
       UC: 0,
@@ -18,6 +24,7 @@ describe('CARD_CATALOG (1,000種マスター整合性)', () => {
       SR: 0,
       SSR: 0,
       UR: 0,
+      LR: 0,
       SEC: 0,
       OMEGA: 0,
     };
@@ -29,7 +36,7 @@ describe('CARD_CATALOG (1,000種マスター整合性)', () => {
     }
   });
 
-  it('ID・コード・日本語名・英語名に重複が一切ない', () => {
+  it('10,000種すべてのID・コード・日本語名・英語名に重複が一切ない', () => {
     const ids = new Set<number>();
     const codes = new Set<string>();
     const namesJa = new Set<string>();
@@ -47,15 +54,24 @@ describe('CARD_CATALOG (1,000種マスター整合性)', () => {
     }
   });
 
-  it('全1,000種の artPath が public/ 配下に実在し、omega_001.webp は #1000 専用', () => {
+  it('全10,000種＋追加OMEGA10種の artPath が public/ 配下に実在し、omega_001.webp は #10000 専用', () => {
     const publicRoot = path.resolve(process.cwd(), 'public');
-    for (const c of CARD_CATALOG) {
+    for (const c of [...CARD_CATALOG, ...OMEGA_CATALOG]) {
       const fullPath = path.join(publicRoot, c.artPath);
       expect(fs.existsSync(fullPath), `Missing asset: ${c.artPath} for ${c.code}`).toBe(true);
       if (c.artPath.includes('omega_001')) {
-        expect(c.id).toBe(1000);
+        expect(c.id).toBe(OMEGA_CARD_ID);
         expect(c.rarity).toBe('OMEGA');
       }
     }
+    // OMEGA 11種同士のID・コード・日本語名・英語名も完全重複ゼロ
+    const oIds = new Set(OMEGA_CATALOG.map((c) => c.id));
+    const oCodes = new Set(OMEGA_CATALOG.map((c) => c.code));
+    const oJa = new Set(OMEGA_CATALOG.map((c) => c.nameJa));
+    const oEn = new Set(OMEGA_CATALOG.map((c) => c.nameEn));
+    expect(oIds.size).toBe(11);
+    expect(oCodes.size).toBe(11);
+    expect(oJa.size).toBe(11);
+    expect(oEn.size).toBe(11);
   });
 });

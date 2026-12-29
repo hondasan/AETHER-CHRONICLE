@@ -1,17 +1,21 @@
-import { Play, Sparkles, BookOpen, Shuffle } from 'lucide-react';
+import { Play, Sparkles, BookOpen, Shuffle, Crown } from 'lucide-react';
 import { useGameStore } from '../../game/store';
 import { soundEngine } from '../../audio/soundEngine';
 import { formatNumber } from '../../utils/format';
-import { TOTAL_PACKS } from '../../types/game';
+import { OMEGA_TOTAL_COUNT, TOTAL_PACKS } from '../../types/game';
 
 export function TitleScreen() {
   const hasSavedGame = useGameStore((s) => s.hasSavedGame);
   const cleared = useGameStore((s) => s.cleared);
   const openedPacks = useGameStore((s) => s.openedPacks);
   const discoveredCount = useGameStore((s) => s.discovered.length);
+  const omegaArchive = useGameStore((s) => s.omegaArchive);
+  const setShowOmegaDex = useGameStore((s) => s.setShowOmegaDex);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueGame = useGameStore((s) => s.continueGame);
   const openCollectionFromClear = useGameStore((s) => s.openCollectionFromClear);
+
+  const omegaFound = Object.values(omegaArchive.collected).filter((e) => e.count > 0).length;
 
   const handleStart = () => {
     soundEngine.unlock();
@@ -45,7 +49,7 @@ export function TitleScreen() {
         <div className="p-6 sm:p-8">
           <div className="flex items-center gap-2 text-xs font-mono-tech font-bold tracking-[0.22em] text-neutral-500 mb-2">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            AETHER CHRONICLE // 1,000 CARDS
+            AETHER CHRONICLE // 10,000 CARDS
           </div>
 
           <h1 className="font-display text-4xl sm:text-6xl font-black tracking-tight text-[#111315] leading-none">
@@ -53,7 +57,7 @@ export function TitleScreen() {
           </h1>
 
           <p className="mt-3 text-sm sm:text-base text-neutral-700 leading-relaxed">
-            1,000,000パックの山から、世界に1枚だけの
+            10,000,000パックの山から、世界に1枚だけの
             <br className="hidden sm:block" />
             超ウルトラレアを発掘せよ。
             <br />
@@ -68,9 +72,9 @@ export function TitleScreen() {
               <Shuffle className="w-4 h-4" />
             </div>
             <div className="leading-snug text-neutral-700">
-              <div className="font-black text-[#111315]">完全ランダム封入（1 / 1,000,000）</div>
+              <div className="font-black text-[#111315]">完全ランダム封入（1 / 10,000,000）</div>
               <div className="text-[11px]">
-                あたりパックは1〜100万パック目の完全ランダムな位置に1パックだけ封入されています。
+                あたりパックは1〜1,000万パック目の完全ランダムな位置に1パックだけ封入されています。
               </div>
             </div>
           </div>
@@ -101,6 +105,19 @@ export function TitleScreen() {
               {hasSavedGame ? '新しいロットで開始（NEW GAME）' : '業務開始（START）'}
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.playClick();
+                setShowOmegaDex(true);
+              }}
+              className="w-full py-2.5 px-4 bg-gradient-to-r from-[#111315] via-[#1e1b4b] to-[#111315] hover:brightness-110 text-yellow-300 font-black text-xs tracking-wider border-2 border-yellow-400 shadow-[3px_3px_0px_#111315] flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Crown className="w-4 h-4 text-yellow-400" />
+              超ウルトラレア図鑑（{omegaFound} / {OMEGA_TOTAL_COUNT} 種）
+            </button>
+
             {hasSavedGame && (
               <button
                 type="button"
@@ -114,8 +131,8 @@ export function TitleScreen() {
               >
                 <BookOpen className="w-4 h-4" />
                 {cleared
-                  ? `クリア証明書 / コレクション鑑賞（${discoveredCount}/1,000）`
-                  : `図鑑を見る（${discoveredCount}/1,000）`}
+                  ? `クリア証明書 / コレクション鑑賞（${discoveredCount.toLocaleString()}/10,000）`
+                  : `図鑑を見る（${discoveredCount.toLocaleString()}/10,000）`}
               </button>
             )}
           </div>

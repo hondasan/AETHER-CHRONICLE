@@ -160,10 +160,12 @@ function renderCardToCanvas(
     card.rarity === 'SR' ||
     card.rarity === 'SSR' ||
     card.rarity === 'UR' ||
+    card.rarity === 'LR' ||
     card.rarity === 'SEC' ||
     card.rarity === 'OMEGA';
   const isOmega = card.rarity === 'OMEGA';
   const isSec = card.rarity === 'SEC';
+  const isLr = card.rarity === 'LR';
 
   ctx.save();
   ctx.clearRect(0, 0, w, h);
@@ -311,6 +313,11 @@ function renderCardToCanvas(
       borderGrad.addColorStop(0, '#fda4af');
       borderGrad.addColorStop(0.5, '#f43f5e');
       borderGrad.addColorStop(1, '#fef08a');
+    } else if (isLr) {
+      borderGrad.addColorStop(0, '#f5d0fe');
+      borderGrad.addColorStop(0.45, '#e879f9');
+      borderGrad.addColorStop(0.8, '#e2e8f0');
+      borderGrad.addColorStop(1, '#fde047');
     } else if (card.rarity === 'UR') {
       borderGrad.addColorStop(0, '#fef08a');
       borderGrad.addColorStop(0.5, '#f59e0b');
@@ -399,7 +406,7 @@ function renderCardToCanvas(
   const badgeW = isOmega ? 72 * s : 56 * s;
   const badgeX = w - 32 * s - badgeW;
   drawRoundedRect(ctx, badgeX, headerY + 9 * s, badgeW, 30 * s, 6 * s);
-  ctx.fillStyle = isOmega ? '#fef08a' : isSec ? '#f43f5e' : rar.bgColor;
+  ctx.fillStyle = isOmega ? '#fef08a' : isSec ? '#f43f5e' : isLr ? '#a21caf' : rar.bgColor;
   ctx.fill();
   ctx.strokeStyle = isOmega ? '#ffffff' : rar.color;
   ctx.lineWidth = 1.5 * s;
