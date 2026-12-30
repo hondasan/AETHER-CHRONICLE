@@ -39,6 +39,7 @@ export class FacilityEngine {
   private elapsed = 0;
   private disposed = false;
   private saveTimer = 0;
+  private hiddenAt = 0;
   private currentQuality: QualityLevel;
   private lastOmegaPending = false;
   private lastSellPulseTime = 0;
@@ -69,7 +70,7 @@ export class FacilityEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xebebea);
-    this.scene.fog = new THREE.Fog(0xebebea, 13.5, 25);
+    this.scene.fog = new THREE.Fog(0xebebea, 22, 48);
 
     // 軽量 PMREM 環境反射（起動時1回だけ焼き込んで即座に一時オブジェクト破棄）
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -80,7 +81,7 @@ export class FacilityEngine {
     roomEnv.dispose();
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 45);
+    this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 75);
     this.cameraCtrl = new CameraController(this.camera);
     this.cameraCtrl.setAspect(w / h);
 
@@ -260,6 +261,21 @@ export class FacilityEngine {
     this.cameraCtrl.onKeyUp(ev.code);
   };
 
+  private onVisibilityChange = () => {
+    if (document.hidden) {
+      this.hiddenAt = Date.now();
+      const s = useGameStore.getState();
+      if (s.screen === 'playing') s.saveGame();
+    } else if (this.hiddenAt > 0) {
+      const elapsedSec = (Date.now() - this.hiddenAt) / 1000;
+      this.hiddenAt = 0;
+      if (elapsedSec >= 5) {
+        useGameStore.getState().applyOfflineProgress(elapsedSec);
+      }
+      this.lastTime = performance.now();
+    }
+  };
+
   private onResize = () => {
     if (this.disposed) return;
     const w = Math.max(1, this.container.clientWidth);
@@ -278,6 +294,7 @@ export class FacilityEngine {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   private loop = (now: number) => {
@@ -334,11 +351,11 @@ export class FacilityEngine {
       this.cameraCtrl.setPreset(s.cameraPreset);
     }
 
-    // タイトル背景時はゆっくり周囲を眺める
+    // タイトル背景時は広大な大ホールと超巨大パック山をゆっくり周回
     if (s.screen === 'title') {
-      const a = this.elapsed * 0.12;
-      this.camera.position.set(Math.sin(a) * 6.0, 2.35, Math.cos(a) * 6.0);
-      this.camera.lookAt(0, 1.15, 0);
+      const a = this.elapsed * 0.11;
+      this.camera.position.set(Math.sin(a) * 9.8, 3.45, Math.cos(a) * 9.8);
+      this.camera.lookAt(0, 1.85, 0);
     } else {
       this.cameraCtrl.update(dt, this.elapsed);
     }
@@ -389,6 +406,7 @@ export class FacilityEngine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     disposeAllCardTextures();
     this.envRT?.dispose();
     this.renderer.dispose();

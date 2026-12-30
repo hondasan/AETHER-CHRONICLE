@@ -2,7 +2,7 @@ import { Play, Sparkles, BookOpen, Shuffle, Crown } from 'lucide-react';
 import { useGameStore } from '../../game/store';
 import { soundEngine } from '../../audio/soundEngine';
 import { formatNumber } from '../../utils/format';
-import { OMEGA_TOTAL_COUNT, TOTAL_PACKS } from '../../types/game';
+import { APP_VERSION, OMEGA_TOTAL_COUNT, TOTAL_PACKS } from '../../types/game';
 
 export function TitleScreen() {
   const hasSavedGame = useGameStore((s) => s.hasSavedGame);
@@ -33,9 +33,14 @@ export function TitleScreen() {
     <div className="fixed inset-0 z-30 flex flex-col items-center justify-between p-5 sm:p-8 bg-gradient-to-b from-white/25 via-transparent to-slate-900/25 pointer-events-auto">
       {/* 上部施設ヘッダー（建築ギャラリー風） */}
       <div className="w-full max-w-5xl flex items-center justify-between gap-2">
-        <div className="arch-glass-dark rounded-full px-3.5 py-1.5 flex items-center gap-2 text-[10px] font-mono-tech text-slate-200 tracking-[0.18em] uppercase">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 text-emerald-400 led-dot animate-pulse" />
-          UNDERGROUND ARCHIVE // LOT 01
+        <div className="flex items-center gap-2">
+          <div className="arch-glass-dark rounded-full px-3.5 py-1.5 flex items-center gap-2 text-[10px] font-mono-tech text-slate-200 tracking-[0.18em] uppercase">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 text-emerald-400 led-dot animate-pulse" />
+            UNDERGROUND ARCHIVE // LOT 01
+          </div>
+          <div className="arch-glass rounded-full px-2.5 py-1 text-[10px] font-mono-tech font-bold text-slate-800 tracking-wider">
+            {APP_VERSION}
+          </div>
         </div>
         <div className="hidden sm:flex items-center gap-2 arch-glass rounded-full px-3.5 py-1.5 text-[10px] font-mono-tech font-semibold text-slate-700 tracking-[0.16em]">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 text-amber-500 led-dot" />
@@ -58,7 +63,7 @@ export function TitleScreen() {
           </h1>
 
           <p className="mt-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-            10,000,000パックの山から、世界に1枚だけの超ウルトラレアを発掘せよ。
+            10,000,000,000パック（100億）の山から、世界に1枚だけの超ウルトラレアを発掘せよ。
             最初は自分の手で剥き、売却ボックスで資金を稼ぎ、やがて巨大な自動ラインを築き上げろ。
           </p>
 
@@ -68,9 +73,9 @@ export function TitleScreen() {
               <Shuffle className="w-4 h-4" />
             </div>
             <div className="leading-snug text-slate-600">
-              <div className="font-bold text-slate-900 text-xs">完全ランダム封入（1 / 10,000,000）</div>
+              <div className="font-bold text-slate-900 text-xs">完全ランダム封入（1 / 10,000,000,000）</div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                あたりは1〜1,000万パック目の完全ランダムな位置に1パックだけ封入されています。
+                あたりは1〜100億パック目の完全ランダムな位置に1パックだけ封入されています。
               </div>
             </div>
           </div>
@@ -141,7 +146,7 @@ export function TitleScreen() {
 
       {/* 下部クレジット */}
       <div className="px-3 py-1 rounded-full bg-slate-900/45 backdrop-blur-sm text-[10px] font-mono-tech text-slate-200/90 tracking-[0.18em] text-center">
-        PC & MOBILE RESPONSIVE // THREE.JS + PMREM + GLSL
+        {APP_VERSION} // PC & MOBILE // THREE.JS + PMREM + GLSL
       </div>
     </div>
   );

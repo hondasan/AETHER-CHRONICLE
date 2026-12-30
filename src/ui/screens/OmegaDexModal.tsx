@@ -47,7 +47,7 @@ export function OmegaDexModal() {
               </span>
             </div>
             <p className="mt-1 text-[11px] text-neutral-300">
-              ゲーム開始時に全{OMEGA_TOTAL_COUNT}種の中から完全ランダムで1枚が1,000万パックの山に封入されます（既所持と被る可能性あり）。
+              ゲーム開始時に全{OMEGA_TOTAL_COUNT}種の中から完全ランダムで1枚が100億パックの山に封入されます（既所持と被る可能性あり）。
             </p>
           </div>
           <button

@@ -22,12 +22,13 @@ export class UndergroundRoom {
   private omegaAlertActive = false;
 
   constructor() {
-    const roomW = 16;
-    const roomD = 16;
-    const roomH = 4.2;
+    const roomW = 26;
+    const roomD = 26;
+    const roomH = 6.2;
 
-    // 1. クリーンな床面
+    // 1. クリーンな床面（広大な26m×26m大ホール）
     const floorTex = createCleanFloorTextures();
+    floorTex.map.repeat.set(13, 13);
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex.map,
       roughness: 0.48,
@@ -38,14 +39,14 @@ export class UndergroundRoom {
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    // 中央山エリアの安全区画ライン（黄色・黒ストライプ枠）
-    const stripeTex = createHazardStripeTexture(10);
+    // 中央山エリアの安全区画ライン（黄色・黒ストライプ枠・超巨大マウンド対応）
+    const stripeTex = createHazardStripeTexture(20);
     const stripeMat = new THREE.MeshStandardMaterial({
       map: stripeTex,
       roughness: 0.5,
       metalness: 0.05,
     });
-    const zoneSize = 6.2;
+    const zoneSize = 11.4;
     const tapeW = 0.18;
     const positions: Array<[number, number, number, number]> = [
       [0, -zoneSize / 2, zoneSize + tapeW, tapeW],
@@ -73,7 +74,7 @@ export class UndergroundRoom {
     this.group.add(centerPad);
 
     // 2. 8番出口風の白い矩形タイル壁（四面）
-    const wallTex = createWhiteTileTextures(8, 2.2);
+    const wallTex = createWhiteTileTextures(13, 3.2);
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex.map,
       bumpMap: wallTex.bumpMap,
@@ -115,8 +116,9 @@ export class UndergroundRoom {
       }
     }
 
-    // 3. 天井＆整然とした埋め込み蛍光灯グリッド（8番出口の記号）
+    // 3. 天井＆整然とした埋め込み蛍光灯グリッド（5×5大ホール照明）
     const ceilTex = createCeilingTexture();
+    ceilTex.repeat.set(13, 13);
     const ceil = new THREE.Mesh(
       new THREE.PlaneGeometry(roomW, roomD),
       new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9, metalness: 0.0 })
@@ -133,15 +135,15 @@ export class UndergroundRoom {
       roughness: 0.1,
     });
 
-    for (const lx of [-4.2, 0, 4.2]) {
-      for (const lz of [-4.2, 0, 4.2]) {
-        const housing = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 0.38), frameMat);
-        housing.position.set(lx, roomH - 0.03, lz);
+    for (const lx of [-8.4, -4.2, 0, 4.2, 8.4]) {
+      for (const lz of [-8.4, -4.2, 0, 4.2, 8.4]) {
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.07, 0.4), frameMat);
+        housing.position.set(lx, roomH - 0.035, lz);
         this.group.add(housing);
 
-        const tube = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 0.28), bulbMat);
+        const tube = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 0.3), bulbMat);
         tube.rotation.x = Math.PI / 2;
-        tube.position.set(lx, roomH - 0.062, lz);
+        tube.position.set(lx, roomH - 0.072, lz);
         this.group.add(tube);
       }
     }
@@ -181,28 +183,28 @@ export class UndergroundRoom {
       }
     };
 
-    addHangingSign(0, 3.68, 1.55, 0, 2.55, 0.52, 'PACK LOT 01 ▼', 'AETHER CHRONICLE // 10,000,000 PACKS');
-    addHangingSign(3.6, 3.45, 2.2, -0.35, 2.15, 0.48, 'BUYBACK CHUTE ▶', '売却ボックス / 換金投入口');
-    addHangingSign(-3.8, 3.45, -0.5, Math.PI / 2 - 0.15, 2.15, 0.48, '◀ SHOWCASE', 'COLLECTION GALLERY');
+    addHangingSign(0, 5.45, 4.4, 0, 3.3, 0.62, 'PACK LOT 01 ▼', 'AETHER CHRONICLE // 10,000,000,000 PACKS');
+    addHangingSign(5.8, 5.05, 4.6, -0.45, 2.5, 0.54, 'BUYBACK CHUTE ▶', '売却ボックス / 換金投入口');
+    addHangingSign(-6.8, 4.85, -0.8, Math.PI / 2 - 0.15, 2.5, 0.54, '◀ SHOWCASE', 'COLLECTION GALLERY');
 
     // 5. 奥壁の金属非常扉 & 緑EXITサイン
     const doorFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 2.42, 0.12),
+      new THREE.BoxGeometry(1.6, 2.55, 0.14),
       new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.4, metalness: 0.6 })
     );
-    doorFrame.position.set(-5.6, 1.21, -roomD / 2 + 0.06);
+    doorFrame.position.set(-9.4, 1.275, -roomD / 2 + 0.07);
     this.group.add(doorFrame);
 
     const doorPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 2.28, 0.08),
+      new THREE.BoxGeometry(1.4, 2.4, 0.09),
       new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.36, metalness: 0.72 })
     );
-    doorPanel.position.set(-5.6, 1.14, -roomD / 2 + 0.09);
+    doorPanel.position.set(-9.4, 1.2, -roomD / 2 + 0.1);
     this.group.add(doorPanel);
 
     const exitTex = createExitSignTexture();
     const exitSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.34, 0.08),
+      new THREE.BoxGeometry(1.1, 0.38, 0.08),
       new THREE.MeshStandardMaterial({
         map: exitTex,
         emissive: 0x10b981,
@@ -211,10 +213,10 @@ export class UndergroundRoom {
         roughness: 0.25,
       })
     );
-    exitSign.position.set(-5.6, 2.75, -roomD / 2 + 0.08);
+    exitSign.position.set(-9.4, 2.95, -roomD / 2 + 0.09);
     this.group.add(exitSign);
 
-    // 6. 奥壁中央の大型リアルタイムLED電光掲示板
+    // 6. 奥壁中央の大型リアルタイムLED電光掲示板（11桁100億対応）
     this.boardCanvas = document.createElement('canvas');
     this.boardCanvas.width = 1024;
     this.boardCanvas.height = 320;
@@ -224,33 +226,33 @@ export class UndergroundRoom {
     this.boardTexture.anisotropy = 4;
 
     const boardFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 2.2, 0.16),
+      new THREE.BoxGeometry(9.6, 2.85, 0.18),
       new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.4, metalness: 0.65 })
     );
-    boardFrame.position.set(0.4, 2.65, -roomD / 2 + 0.1);
+    boardFrame.position.set(0.4, 3.65, -roomD / 2 + 0.12);
     this.group.add(boardFrame);
 
     const boardScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.48, 1.92),
+      new THREE.PlaneGeometry(9.18, 2.5),
       new THREE.MeshBasicMaterial({ map: this.boardTexture })
     );
-    boardScreen.position.set(0.4, 2.65, -roomD / 2 + 0.185);
+    boardScreen.position.set(0.4, 3.65, -roomD / 2 + 0.22);
     this.group.add(boardScreen);
 
     this.updateBillboard(TOTAL_PACKS, 0, 0, false);
 
-    // 7. クリーンなライティング構成（明るい地下施設）
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0xd4d4d8, 1.15);
+    // 7. クリーンなライティング構成（大ホール最適化）
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0xd4d4d8, 1.2);
     hemi.position.set(0, roomH, 0);
     this.group.add(hemi);
 
-    const dirMain = new THREE.DirectionalLight(0xffffff, 1.1);
-    dirMain.position.set(4.5, 6.2, 4.8);
+    const dirMain = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirMain.position.set(6.5, 9.2, 7.5);
     dirMain.castShadow = true;
     dirMain.shadow.mapSize.set(1024, 1024);
     dirMain.shadow.camera.near = 1;
-    dirMain.shadow.camera.far = 22;
-    const sc = 8;
+    dirMain.shadow.camera.far = 34;
+    const sc = 13;
     dirMain.shadow.camera.left = -sc;
     dirMain.shadow.camera.right = sc;
     dirMain.shadow.camera.top = sc;
@@ -258,35 +260,35 @@ export class UndergroundRoom {
     dirMain.shadow.bias = -0.0006;
     this.group.add(dirMain);
 
-    const fillLeft = new THREE.PointLight(0xeef6ff, 18, 18, 1.5);
-    fillLeft.position.set(-4.5, 3.6, 1.5);
+    const fillLeft = new THREE.PointLight(0xeef6ff, 26, 28, 1.4);
+    fillLeft.position.set(-7.5, 5.2, 2.2);
     this.group.add(fillLeft);
 
-    const fillRight = new THREE.PointLight(0xfffaf0, 16, 18, 1.5);
-    fillRight.position.set(4.5, 3.6, 2.5);
+    const fillRight = new THREE.PointLight(0xfffaf0, 24, 28, 1.4);
+    fillRight.position.set(7.5, 5.2, 3.2);
     this.group.add(fillRight);
 
     // OMEGA 到達時のゴールド緊急停止ビーコン
-    const beaconGeo = new THREE.CylinderGeometry(0.12, 0.16, 0.24, 16);
+    const beaconGeo = new THREE.CylinderGeometry(0.14, 0.19, 0.28, 16);
     const beaconMat = new THREE.MeshStandardMaterial({
       color: 0xfacc15,
       emissive: 0xfacc15,
       emissiveIntensity: 0.0,
       roughness: 0.2,
     });
-    for (const bx of [-3.3, 4.1]) {
+    for (const bx of [-4.8, 5.6]) {
       const b = new THREE.Mesh(beaconGeo, beaconMat.clone());
-      b.position.set(bx, 3.72, -roomD / 2 + 0.35);
+      b.position.set(bx, 5.25, -roomD / 2 + 0.45);
       this.group.add(b);
       this.beaconMeshes.push(b);
     }
 
-    this.warningLightLeft = new THREE.PointLight(0xfde047, 0, 18, 1.2);
-    this.warningLightLeft.position.set(-3.3, 3.6, -roomD / 2 + 1.1);
+    this.warningLightLeft = new THREE.PointLight(0xfde047, 0, 28, 1.1);
+    this.warningLightLeft.position.set(-4.8, 5.0, -roomD / 2 + 1.4);
     this.group.add(this.warningLightLeft);
 
-    this.warningLightRight = new THREE.PointLight(0xfde047, 0, 18, 1.2);
-    this.warningLightRight.position.set(4.1, 3.6, -roomD / 2 + 1.1);
+    this.warningLightRight = new THREE.PointLight(0xfde047, 0, 28, 1.1);
+    this.warningLightRight.position.set(5.6, 5.0, -roomD / 2 + 1.4);
     this.group.add(this.warningLightRight);
 
     // 右壁のさりげないナンバーサイン
@@ -301,15 +303,15 @@ export class UndergroundRoom {
     wnCtx.textAlign = 'center';
     wnCtx.textBaseline = 'middle';
     wnCtx.fillText('LOT // 01', 256, 68);
-    wnCtx.font = '700 24px "JetBrains Mono", monospace';
-    wnCtx.fillText('OMEGA PACK: 1 / 10,000,000', 256, 126);
+    wnCtx.font = '700 22px "JetBrains Mono", monospace';
+    wnCtx.fillText('OMEGA PACK: 1 / 10,000,000,000', 256, 126);
     const wnTex = new THREE.CanvasTexture(wallNoCanvas);
     wnTex.colorSpace = THREE.SRGBColorSpace;
     const wallSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 0.8),
+      new THREE.PlaneGeometry(3.6, 1.1),
       new THREE.MeshBasicMaterial({ map: wnTex })
     );
-    wallSign.position.set(roomW / 2 - 0.02, 2.35, -0.8);
+    wallSign.position.set(roomW / 2 - 0.03, 3.25, -1.2);
     wallSign.rotation.y = -Math.PI / 2;
     this.group.add(wallSign);
   }
@@ -364,11 +366,11 @@ export class UndergroundRoom {
       ctx.textAlign = 'right';
       ctx.fillText('TARGET: Ω 0001/0001', w - 44, 30);
 
-      // 巨大残パック数値（8桁 10,000,000 でも美しく収まる）
-      ctx.fillStyle = remainingPacks < 250_000 ? '#facc15' : '#f8fafc';
-      ctx.font = '700 94px "JetBrains Mono", monospace';
+      // 巨大残パック数値（11桁 10,000,000,000 も綺麗に収まる）
+      ctx.fillStyle = remainingPacks < 250_000_000 ? '#facc15' : '#f8fafc';
+      ctx.font = '700 76px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(formatNumber(remainingPacks), 44, 78);
+      ctx.fillText(formatNumber(remainingPacks), 44, 88);
 
       // 進捗バー
       const pct = Math.max(0, Math.min(1, remainingPacks / TOTAL_PACKS));

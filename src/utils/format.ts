@@ -7,6 +7,11 @@ function trimDecimal(val: number, digits = 2): string {
 
 function formatJapaneseUnit(amount: number, manThreshold: number): string {
   const n = Math.floor(Math.max(0, amount));
+  if (n >= 100_000_000_000_000_000_000) {
+    // 1垓以上
+    const v = n / 100_000_000_000_000_000_000;
+    return `¥${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}垓`;
+  }
   if (n >= 10_000_000_000_000_000) {
     // 1京以上
     const v = n / 10_000_000_000_000_000;
@@ -48,10 +53,39 @@ export function formatNumber(n: number): string {
 }
 
 export function formatRate(rate: number): string {
+  if (rate >= 100_000_000) {
+    const v = rate / 100_000_000;
+    return `${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}億`;
+  }
+  if (rate >= 10_000) {
+    const v = rate / 10_000;
+    return `${trimDecimal(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}万`;
+  }
   if (rate >= 1000) return `${Math.round(rate).toLocaleString('ja-JP')}`;
   if (rate >= 10) return rate.toFixed(1);
   if (rate > 0) return rate.toFixed(2);
   return '0';
+}
+
+export function formatPacksCompact(n: number): string {
+  const v = Math.floor(Math.max(0, n));
+  if (v >= 100_000_000) {
+    const u = v / 100_000_000;
+    return `${trimDecimal(u, u >= 100 ? 0 : u >= 10 ? 1 : 2)}億`;
+  }
+  if (v >= 10_000) {
+    const u = v / 10_000;
+    return `${trimDecimal(u, u >= 100 ? 0 : u >= 10 ? 1 : 2)}万`;
+  }
+  return v.toLocaleString('ja-JP');
+}
+
+export function formatEta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '';
+  if (seconds < 60) return `あと約 ${Math.max(1, Math.ceil(seconds))}秒`;
+  if (seconds < 3600) return `あと約 ${Math.ceil(seconds / 60)}分`;
+  if (seconds < 86400) return `あと約 ${(seconds / 3600).toFixed(1)}時間`;
+  return `あと約 ${Math.round(seconds / 86400)}日`;
 }
 
 export function formatDuration(seconds: number): string {

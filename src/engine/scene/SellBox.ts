@@ -22,7 +22,7 @@ export class SellBox {
   private lastDisplayUpdate = 0;
 
   constructor() {
-    this.group.position.set(1.88, 0, 2.95);
+    this.group.position.set(3.75, 0, 5.45);
     this.group.rotation.y = -0.58;
 
     const steelTex = createStainlessTexture();

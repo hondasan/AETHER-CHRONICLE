@@ -88,37 +88,37 @@ export class CameraController {
     switch (this.preset) {
       case 'work':
         if (isPortrait) {
-          this.targetPos.set(0.18, 2.02, 6.45);
-          this.targetLook.set(0.32, 1.12, 0.35);
+          this.targetPos.set(0.75, 3.25, 11.4);
+          this.targetLook.set(0.6, 1.75, 0.3);
         } else {
-          this.targetPos.set(0.32, 1.88, 5.65);
-          this.targetLook.set(0.38, 1.18, 0.08);
+          this.targetPos.set(0.85, 2.95, 9.85);
+          this.targetLook.set(0.72, 1.75, 0.2);
         }
         break;
       case 'overview':
         if (isPortrait) {
-          this.targetPos.set(-4.6, 3.65, 6.8);
-          this.targetLook.set(0.0, 1.05, -0.5);
+          this.targetPos.set(-9.2, 5.6, 11.4);
+          this.targetLook.set(0.0, 1.8, -0.6);
         } else {
-          this.targetPos.set(-4.9, 3.45, 5.9);
-          this.targetLook.set(0.2, 1.1, -0.4);
+          this.targetPos.set(-9.8, 5.4, 10.4);
+          this.targetLook.set(0.2, 1.85, -0.6);
         }
         break;
       case 'showcase':
-        this.targetPos.set(-2.9, 1.92, 0.0);
-        this.targetLook.set(-7.9, 1.9, 0.0);
+        this.targetPos.set(-7.8, 1.92, 0.0);
+        this.targetLook.set(-12.9, 1.9, 0.0);
         break;
       case 'machines':
-        this.targetPos.set(5.4, 2.55, 5.2);
-        this.targetLook.set(-0.2, 1.25, -1.6);
+        this.targetPos.set(9.8, 4.3, 9.6);
+        this.targetLook.set(-0.2, 1.9, -2.0);
         break;
       case 'omega':
         if (isPortrait) {
-          this.targetPos.set(0.0, 1.85, 5.45);
-          this.targetLook.set(0.0, 1.35, 0.0);
+          this.targetPos.set(0.0, 2.9, 8.8);
+          this.targetLook.set(0.0, 2.1, 0.0);
         } else {
-          this.targetPos.set(0.0, 1.72, 4.45);
-          this.targetLook.set(0.0, 1.28, 0.0);
+          this.targetPos.set(0.0, 2.65, 7.4);
+          this.targetLook.set(0.0, 2.1, 0.0);
         }
         break;
       case 'explore':
@@ -139,16 +139,16 @@ export class CameraController {
       const moveX = (-Math.sin(this.yaw) * forward + Math.cos(this.yaw) * strafe) * speed * dt;
       const moveZ = (-Math.cos(this.yaw) * forward - Math.sin(this.yaw) * strafe) * speed * dt;
 
-      const nextX = Math.max(-7.1, Math.min(7.1, this.explorePos.x + moveX));
-      const nextZ = Math.max(-7.1, Math.min(7.1, this.explorePos.z + moveZ));
+      const nextX = Math.max(-11.8, Math.min(11.8, this.explorePos.x + moveX));
+      const nextZ = Math.max(-11.8, Math.min(11.8, this.explorePos.z + moveZ));
 
-      // 中央の山への簡易めり込み防止
+      // 中央の超巨大山への簡易めり込み防止
       const distCenter = Math.hypot(nextX, nextZ);
-      if (distCenter > 2.9) {
+      if (distCenter > 5.45) {
         this.explorePos.x = nextX;
         this.explorePos.z = nextZ;
       } else {
-        const push = 2.92 / Math.max(0.01, distCenter);
+        const push = 5.48 / Math.max(0.01, distCenter);
         this.explorePos.x = nextX * push;
         this.explorePos.z = nextZ * push;
       }

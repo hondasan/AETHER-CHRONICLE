@@ -2,26 +2,34 @@ import { useState } from 'react';
 import { X, Wrench, ArrowUpCircle, Check, Lock } from 'lucide-react';
 import { MACHINES, UPGRADES } from '../../data/upgrades';
 import {
+  estimateExpectedMoneyPerPack,
   getMachineBulkCost,
+  getMachineCost,
   getMachineMultiplier,
+  getMaxAffordableMachineCount,
+  getTotalPacksPerSecond,
 } from '../../game/economy';
 import { useGameStore } from '../../game/store';
 import { soundEngine } from '../../audio/soundEngine';
-import { formatRate, formatYen } from '../../utils/format';
+import { formatEta, formatRate, formatYen } from '../../utils/format';
 
 export function ShopDrawer() {
   const activeDrawer = useGameStore((s) => s.activeDrawer);
   const setActiveDrawer = useGameStore((s) => s.setActiveDrawer);
   const money = useGameStore((s) => s.money);
+  const discoveredCount = useGameStore((s) => s.discovered.length);
   const machines = useGameStore((s) => s.machines);
   const upgrades = useGameStore((s) => s.upgrades);
   const buyMachine = useGameStore((s) => s.buyMachine);
   const buyUpgrade = useGameStore((s) => s.buyUpgrade);
 
   const [tab, setTab] = useState<'machines' | 'upgrades'>('machines');
-  const [qty, setQty] = useState<1 | 10>(1);
+  const [qty, setQty] = useState<1 | 10 | 'MAX'>(1);
 
   if (activeDrawer !== 'shop') return null;
+
+  const totalRate = getTotalPacksPerSecond(machines, upgrades);
+  const incomePerSec = totalRate * estimateExpectedMoneyPerPack(discoveredCount, upgrades);
 
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-stretch sm:justify-end bg-black/35 backdrop-blur-[1px]">
@@ -89,9 +97,9 @@ export function ShopDrawer() {
           <div className="px-3.5 py-2 bg-slate-50/90 border-b border-slate-900/10 flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-600">購入数量</span>
             <div className="flex gap-1 bg-slate-900/[0.06] p-0.5 rounded-lg">
-              {([1, 10] as const).map((n) => (
+              {([1, 10, 'MAX'] as const).map((n) => (
                 <button
-                  key={n}
+                  key={String(n)}
                   type="button"
                   onClick={() => setQty(n)}
                   className={`px-3 py-1 rounded-md text-xs font-mono-tech font-bold cursor-pointer transition ${
@@ -100,7 +108,7 @@ export function ShopDrawer() {
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  ×{n}
+                  {n === 'MAX' ? 'MAX' : `×${n}`}
                 </button>
               ))}
             </div>
@@ -112,8 +120,19 @@ export function ShopDrawer() {
           {tab === 'machines' ? (
             MACHINES.map((m) => {
               const owned = machines[m.id] ?? 0;
-              const cost = getMachineBulkCost(m.id, owned, qty);
-              const affordable = money >= cost;
+              const maxInfo = getMaxAffordableMachineCount(m.id, owned, money);
+              const buyQty = qty === 'MAX' ? Math.max(1, maxInfo.count) : qty;
+              const cost =
+                qty === 'MAX'
+                  ? maxInfo.count > 0
+                    ? maxInfo.totalCost
+                    : getMachineCost(m.id, owned)
+                  : getMachineBulkCost(m.id, owned, qty);
+              const affordable = qty === 'MAX' ? maxInfo.count > 0 : money >= cost;
+              const eta =
+                !affordable && incomePerSec > 0
+                  ? formatEta((cost - money) / incomePerSec)
+                  : '';
               const mul = getMachineMultiplier(m.id, upgrades);
               const unitRate = m.baseRate * mul;
               return (
@@ -152,25 +171,32 @@ export function ShopDrawer() {
                     {m.descriptionJa}
                   </p>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <div className="text-[10px] font-mono-tech text-neutral-500">
-                      合計稼働: <strong className="text-[#111315]">{formatRate(unitRate * owned)} pack/s</strong>
+                    <div className="text-[10px] font-mono-tech text-slate-500 min-w-0">
+                      <div>
+                        合計: <strong className="text-slate-900">{formatRate(unitRate * owned)}/s</strong>
+                      </div>
+                      {eta && (
+                        <div className="text-amber-600 font-semibold mt-0.5">{eta}</div>
+                      )}
                     </div>
                     <button
                       type="button"
                       disabled={!affordable}
                       onClick={() => {
                         soundEngine.unlock();
-                        if (buyMachine(m.id, qty)) {
+                        if (buyMachine(m.id, buyQty)) {
                           soundEngine.playPurchase();
                         }
                       }}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-mono-tech font-bold transition ${
+                      className={`px-3.5 py-2 rounded-lg text-xs font-mono-tech font-bold transition shrink-0 ${
                         affordable
                           ? 'arch-btn-primary hover:brightness-105 cursor-pointer active:scale-[0.98]'
                           : 'bg-slate-200/80 text-slate-500 border border-slate-300/80 cursor-not-allowed'
                       }`}
                     >
-                      購入 {formatYen(cost)}
+                      {qty === 'MAX' && maxInfo.count > 0
+                        ? `×${maxInfo.count} 購入 ${formatYen(cost)}`
+                        : `購入 ${formatYen(cost)}`}
                     </button>
                   </div>
                 </div>
@@ -184,6 +210,10 @@ export function ShopDrawer() {
                 !u.requiresMachine || (machines[u.requiresMachine.id] ?? 0) >= u.requiresMachine.count;
               const unlocked = reqUpOk && reqMachOk;
               const affordable = unlocked && !owned && money >= u.cost;
+              const eta =
+                unlocked && !owned && !affordable && incomePerSec > 0
+                  ? formatEta((u.cost - money) / incomePerSec)
+                  : '';
 
               return (
                 <div
@@ -207,7 +237,10 @@ export function ShopDrawer() {
                       <p className="mt-1 text-[11px] text-neutral-600">{u.descriptionJa}</p>
                     </div>
                   </div>
-                  <div className="mt-2.5 flex justify-end">
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <div className="text-[10px] font-mono-tech text-amber-600 font-semibold">
+                      {eta}
+                    </div>
                     {owned ? (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                         <Check className="w-4 h-4" />

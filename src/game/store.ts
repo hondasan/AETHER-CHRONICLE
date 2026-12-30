@@ -19,9 +19,10 @@ import {
   type GameMode,
   type GameSettings,
   type MachineId,
+  type OfflineReport,
   type OmegaArchiveData,
   type QualityLevel,
-  type SaveDataV3,
+  type SaveDataV4,
   type ScreenMode,
   type ToastItem,
   type UpgradeId,
@@ -35,7 +36,7 @@ import {
 import { pullSinglePack, simulatePackBatch } from './packSimulator';
 import { createOmegaPackIndex, SeededRng } from './rng';
 
-const SAVE_KEY = 'pack0001_save_v3';
+const SAVE_KEY = 'pack0001_save_v4';
 const OMEGA_ARCHIVE_KEY = 'pack0001_omega_archive_v1';
 
 function countBits10(mask: number): number {
@@ -194,6 +195,8 @@ export interface GameState {
   packProgressBuffer: number;
   lastSellPulse: { amount: number; rarity: Rarity; time: number } | null;
   autoPauseAlert: boolean;
+  lastSavedAt: number;
+  offlineReport: OfflineReport | null;
 
   // アクション
   initFromStorage: () => void;
@@ -206,6 +209,8 @@ export interface GameState {
   setShowOmegaDex: (open: boolean) => void;
   dismissToast: (id: string) => void;
   dismissSellPopup: (id: string) => void;
+  dismissOfflineReport: () => void;
+  applyOfflineProgress: (elapsedSeconds: number) => void;
   updateSettings: (partial: Partial<GameSettings>) => void;
   toggleAutoProtectSR: () => void;
 
@@ -276,9 +281,10 @@ function makeToast(
   };
 }
 
-function serializeState(s: GameState): SaveDataV3 {
+function serializeState(s: GameState): SaveDataV4 {
   return {
-    version: 3,
+    version: 4,
+    lastSavedAt: Date.now(),
     mode: s.mode,
     money: s.money,
     totalEarnedMoney: s.totalEarnedMoney,
@@ -309,12 +315,12 @@ function serializeState(s: GameState): SaveDataV3 {
   };
 }
 
-function loadRawSave(): SaveDataV3 | null {
+function loadRawSave(): SaveDataV4 | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SaveDataV3;
-    if (!parsed || parsed.version !== 3) return null;
+    const parsed = JSON.parse(raw) as SaveDataV4;
+    if (!parsed || parsed.version !== 4) return null;
     return parsed;
   } catch {
     return null;
@@ -354,7 +360,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   openedPacks: 0,
   manualOpenedPacks: 0,
   autoOpenedPacks: 0,
-  omegaPackIndex: 5_000_000,
+  omegaPackIndex: 5_000_000_000,
   targetOmegaCardId: OMEGA_CARD_ID,
   omegaPending: false,
   omegaAlreadyPulled: false,
@@ -393,6 +399,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   packProgressBuffer: 0,
   lastSellPulse: null,
   autoPauseAlert: false,
+  lastSavedAt: 0,
+  offlineReport: null,
 
   initFromStorage: () => {
     const archive = loadOmegaArchive();
@@ -413,7 +421,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       openedPacks: saved.openedPacks ?? 0,
       manualOpenedPacks: saved.manualOpenedPacks ?? 0,
       autoOpenedPacks: saved.autoOpenedPacks ?? 0,
-      omegaPackIndex: saved.omegaPackIndex ?? 5_000_000,
+      omegaPackIndex: saved.omegaPackIndex ?? 5_000_000_000,
+      lastSavedAt: saved.lastSavedAt ?? Date.now(),
       targetOmegaCardId:
         saved.targetOmegaCardId && isOmegaCardId(saved.targetOmegaCardId)
           ? saved.targetOmegaCardId
@@ -516,6 +525,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (s.cleared) {
       set({ screen: 'cleared', omegaModalOpen: false, activeDrawer: 'none' });
     } else {
+      const savedElapsed = s.lastSavedAt > 0 ? (Date.now() - s.lastSavedAt) / 1000 : 0;
       set({
         screen: 'playing',
         omegaModalOpen: false,
@@ -523,6 +533,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         manualPhase: s.omegaPending ? 'omega_climax' : 'idle',
         autoPauseAlert: s.omegaPending,
       });
+      if (savedElapsed >= 5) {
+        get().applyOfflineProgress(savedElapsed);
+      }
     }
   },
 
@@ -547,6 +560,87 @@ export const useGameStore = create<GameState>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   dismissSellPopup: (id) =>
     set((s) => ({ sellPopups: s.sellPopups.filter((p) => p.id !== id) })),
+  dismissOfflineReport: () => set({ offlineReport: null }),
+
+  applyOfflineProgress: (rawElapsedSeconds) => {
+    const s = get();
+    if (s.screen !== 'playing' || s.cleared || s.omegaPending) return;
+    if (s.openedPacks >= TOTAL_PACKS) return;
+    const elapsed = Math.min(86_400, Math.max(0, rawElapsedSeconds));
+    if (elapsed < 5) return;
+    const rate = getTotalPacksPerSecond(s.machines, s.upgrades);
+    if (rate <= 0) return;
+    const requested = Math.floor(rate * elapsed);
+    if (requested <= 0) return;
+
+    const batch = simulatePackBatch({
+      requestedPacks: requested,
+      openedPacks: s.openedPacks,
+      omegaPackIndex: s.omegaPackIndex,
+      omegaAlreadyPulled: s.omegaAlreadyPulled,
+      rngState: s.rngState,
+      discoveredSet: discoveredSetCache,
+      discoveredFoilSet: discoveredFoilSetCache,
+      discoveredFinishes: s.discoveredFinishes,
+      upgrades: s.upgrades,
+    });
+    if (batch.packsProcessed <= 0 && !batch.hitOmega) return;
+
+    const nextDisc = [...s.discovered, ...batch.newCardIds];
+    const nextFoil = [...s.discoveredFoil, ...batch.newFoilCardIds];
+    syncSets(nextDisc, nextFoil);
+    const nextFinishes = { ...s.discoveredFinishes };
+    let addVar = 0;
+    let addErr = 0;
+    for (const e of batch.newFinishEntries) {
+      const prev = nextFinishes[e.cardId] ?? 0;
+      if ((prev & e.mask) === 0) {
+        nextFinishes[e.cardId] = prev | e.mask;
+        addVar++;
+        if (e.isError) addErr++;
+      }
+    }
+    const nextCounts = { ...s.countsByCard };
+    batch.cardCountDeltas.forEach((delta, id) => {
+      nextCounts[id] = (nextCounts[id] ?? 0) + delta;
+    });
+    const nextRarity = { ...s.rarityCounts };
+    (Object.keys(batch.rarityAdded) as Rarity[]).forEach((r) => {
+      nextRarity[r] += batch.rarityAdded[r];
+    });
+    const earned = batch.moneyEarned + batch.bonusEarned;
+    const nextOpened = s.openedPacks + batch.packsProcessed;
+    const justFinishedAll = nextOpened >= TOTAL_PACKS && !s.allPacksCleared;
+
+    set({
+      money: s.money + earned,
+      totalEarnedMoney: s.totalEarnedMoney + earned,
+      openedPacks: nextOpened,
+      autoOpenedPacks: s.autoOpenedPacks + batch.packsProcessed,
+      allPacksCleared: s.allPacksCleared || justFinishedAll,
+      discovered: nextDisc,
+      discoveredFoil: nextFoil,
+      discoveredFinishes: nextFinishes,
+      totalVariationsCount: s.totalVariationsCount + addVar,
+      errorCardsCount: s.errorCardsCount + addErr,
+      countsByCard: nextCounts,
+      rarityCounts: nextRarity,
+      rngState: batch.nextRngState,
+      omegaPending: batch.hitOmega,
+      autoPauseAlert: batch.hitOmega,
+      manualPhase: batch.hitOmega ? 'omega_climax' : s.manualPhase,
+      cameraPreset: batch.hitOmega ? 'omega' : s.cameraPreset,
+      lastSavedAt: Date.now(),
+      offlineReport: {
+        elapsedSeconds: elapsed,
+        packsProcessed: batch.packsProcessed,
+        earnedMoney: earned,
+        newCards: batch.newCardIds.length,
+        hitOmega: batch.hitOmega,
+      },
+    });
+    get().saveGame();
+  },
 
   updateSettings: (partial) => {
     set((s) => ({ settings: { ...s.settings, ...partial } }));
@@ -1124,8 +1218,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   importSaveJson: (json) => {
     try {
-      const parsed = JSON.parse(json) as SaveDataV3;
-      if (!parsed || parsed.version !== 3) return false;
+      const parsed = JSON.parse(json) as SaveDataV4;
+      if (!parsed || parsed.version !== 4) return false;
       localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
       get().initFromStorage();
       get().continueGame();

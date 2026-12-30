@@ -130,14 +130,14 @@ export class AutomationProps {
   /** Tier 1: 無表情な白シャツ＆黒パンツのアルバイト（最大8体） */
   private initStaff(packTexture: THREE.Texture) {
     const spots: Array<[number, number]> = [
-      [-3.45, 2.1],
-      [-3.7, 0.2],
-      [3.45, 1.3],
-      [3.75, -0.8],
-      [-3.15, -2.35],
-      [3.05, -2.45],
-      [-1.5, -3.55],
-      [1.55, -3.55],
+      [-5.2, 3.25],
+      [-5.95, 0.35],
+      [5.6, 2.05],
+      [6.0, -1.35],
+      [-4.85, -3.7],
+      [4.8, -3.85],
+      [-2.35, -5.8],
+      [2.4, -5.8],
     ];
 
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xebd0ba, roughness: 0.65 });
@@ -220,12 +220,12 @@ export class AutomationProps {
   /** Tier 2: 卓上パックカッター（最大6台） */
   private initCutters() {
     const spots: Array<[number, number, number]> = [
-      [-2.1, 3.25, 0.35],
-      [-1.05, 3.45, 0.12],
-      [0.15, 3.55, -0.08],
-      [-3.85, 3.15, 0.55],
-      [3.85, 2.75, -0.65],
-      [-2.85, 3.85, 0.2],
+      [-3.2, 5.95, 0.35],
+      [-1.5, 6.25, 0.12],
+      [0.35, 6.35, -0.08],
+      [-5.8, 5.45, 0.55],
+      [5.85, 5.0, -0.65],
+      [-4.4, 6.55, 0.2],
     ];
 
     spots.forEach(([x, z, ry], i) => {
@@ -263,12 +263,12 @@ export class AutomationProps {
   /** Tier 3: 工業用多関節開封アーム（最大6基） */
   private initArms() {
     const spots: Array<[number, number]> = [
-      [-4.2, -1.2],
-      [4.2, -1.8],
-      [-2.8, -4.1],
-      [2.8, -4.1],
-      [-4.6, 1.2],
-      [4.6, 0.4],
+      [-6.6, -1.9],
+      [6.6, -2.7],
+      [-4.4, -6.3],
+      [4.4, -6.3],
+      [-6.9, 1.9],
+      [6.9, 0.9],
     ];
 
     spots.forEach(([x, z], i) => {
@@ -325,10 +325,10 @@ export class AutomationProps {
   /** Tier 4: 山〜売却ボックス直結ベルトコンベアライン（最大4本） */
   private initConveyors() {
     const configs: Array<{ from: [number, number]; to: [number, number] }> = [
-      { from: [1.55, 1.2], to: [2.15, 2.75] },
-      { from: [2.2, -0.4], to: [4.8, 0.6] },
-      { from: [-2.2, -0.4], to: [-5.1, -0.4] },
-      { from: [0, -2.5], to: [0, -5.6] },
+      { from: [3.1, 3.05], to: [3.75, 5.05] },
+      { from: [4.55, -0.7], to: [8.4, 0.95] },
+      { from: [-4.55, -0.7], to: [-8.5, -0.7] },
+      { from: [0, -4.55], to: [0, -9.4] },
     ];
 
     const cardGeo = new THREE.BoxGeometry(0.22, 0.02, 0.3);
@@ -383,10 +383,10 @@ export class AutomationProps {
   /** Tier 5: 光学高速スキャナー（最大4基） */
   private initScanners() {
     const spots: Array<[number, number, number]> = [
-      [5.3, -1.6, -Math.PI / 2],
-      [5.3, 1.4, -Math.PI / 2],
-      [-5.6, -2.5, Math.PI / 2],
-      [-5.6, 2.2, Math.PI / 2],
+      [8.8, -2.3, -Math.PI / 2],
+      [8.8, 2.2, -Math.PI / 2],
+      [-8.8, -3.5, Math.PI / 2],
+      [-8.8, 3.1, Math.PI / 2],
     ];
 
     spots.forEach(([x, z, ry], i) => {
@@ -431,9 +431,9 @@ export class AutomationProps {
   /** Tier 6: 天井ダクト直結・大型吸引ホッパー（最大3基） */
   private initHoppers(packTexture: THREE.Texture) {
     const spots: Array<[number, number]> = [
-      [-1.95, 0.15],
-      [1.95, -0.65],
-      [-2.15, -1.65],
+      [-3.2, 1.6],
+      [3.2, -1.6],
+      [-3.2, -1.6],
     ];
 
     const packGeo = new THREE.BoxGeometry(0.16, 0.015, 0.24);
@@ -448,21 +448,21 @@ export class AutomationProps {
       g.position.set(x, 0, z);
       g.visible = false;
 
-      // 天井ダクトチューブ
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.45, 16), this.steelMat);
-      pipe.position.y = 3.5;
+      // 天井ダクトチューブ（高さ6.2m大ホール・4m山対応）
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.0, 16), this.steelMat);
+      pipe.position.y = 5.2;
       g.add(pipe);
 
       // 吸引ノズルコーン
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.56, 0.48, 16, 1, true), this.darkMat);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.64, 0.56, 16, 1, true), this.darkMat);
       nozzle.material = this.darkMat.clone();
       nozzle.material.side = THREE.DoubleSide;
-      nozzle.position.y = 2.65;
+      nozzle.position.y = 3.95;
       g.add(nozzle);
 
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 10, 24), this.yellowMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.04, 10, 24), this.yellowMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = 2.42;
+      ring.position.y = 3.69;
       g.add(ring);
 
       // 吸い込まれて上昇するパック群
@@ -481,7 +481,7 @@ export class AutomationProps {
   /** Tier 7: 奥壁の産業用高速解体プラント (PLANT X-01) */
   private initPlant(): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(0.5, 0, -6.95);
+    g.position.set(0.4, 0, -11.4);
     g.visible = false;
 
     for (const px of [-3.4, 3.4]) {
@@ -516,13 +516,13 @@ export class AutomationProps {
     return g;
   }
 
-  /** Tier 8: 遠心パック分離タービン（最大4基・四隅で高速回転） */
+  /** Tier 8: 遠心パック分離タービン（最大4基・大ホール四隅で高速回転） */
   private initCentrifuges() {
     const spots: Array<[number, number]> = [
-      [-5.35, -5.2],
-      [5.35, -5.2],
-      [-5.35, 4.3],
-      [5.35, 4.3],
+      [-9.2, -8.8],
+      [9.2, -8.8],
+      [-9.2, 7.6],
+      [9.2, 7.6],
     ];
 
     spots.forEach(([x, z], i) => {
@@ -581,35 +581,35 @@ export class AutomationProps {
     });
   }
 
-  /** Tier 9: 並列レーザー解体アレイ（最大4基・天井から山へ走査照射） */
+  /** Tier 9: 並列レーザー解体アレイ（最大4基・大ホール天井6.2mから山へ照射） */
   private initLaserArrays() {
     const spots: Array<[number, number]> = [
-      [-2.8, 2.3],
-      [2.8, 2.3],
-      [-2.8, -2.3],
-      [2.8, -2.3],
+      [-5.3, 4.2],
+      [5.3, 4.2],
+      [-5.3, -4.2],
+      [5.3, -4.2],
     ];
 
     spots.forEach(([x, z], i) => {
       const g = new THREE.Group();
-      g.position.set(x, 3.85, z);
+      g.position.set(x, 5.85, z);
       g.visible = false;
 
       const emitter = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.28, 0.55),
+        new THREE.BoxGeometry(0.65, 0.34, 0.65),
         this.darkMat
       );
       g.add(emitter);
 
       const lens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.12, 0.16, 16),
+        new THREE.CylinderGeometry(0.18, 0.13, 0.18, 16),
         this.cyanGlowMat
       );
-      lens.position.y = -0.18;
+      lens.position.y = -0.2;
       g.add(lens);
 
       // 中央の山へ伸びる半透明レーザービーム
-      const target = new THREE.Vector3(-x, -3.1, -z);
+      const target = new THREE.Vector3(-x, -4.2, -z);
       const len = target.length();
       const beam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.035, 0.095, len, 10, 1, true),
@@ -634,10 +634,10 @@ export class AutomationProps {
     });
   }
 
-  /** Tier 10: 地下中央アーカイブ炉（二重ジャイロリング＆黄金コア） */
+  /** Tier 10: 地下中央アーカイブ炉（二重ジャイロリング＆黄金コア・4m山頂上空） */
   private initReactor(): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(0, 3.05, 0);
+    g.position.set(0, 4.98, 0);
     g.visible = false;
 
     const goldMat = new THREE.MeshStandardMaterial({
@@ -649,19 +649,19 @@ export class AutomationProps {
     });
 
     this.reactorOuterRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.065, 12, 48),
+      new THREE.TorusGeometry(0.96, 0.058, 12, 48),
       this.whiteMat
     );
     g.add(this.reactorOuterRing);
 
     this.reactorInnerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.84, 0.05, 12, 40),
+      new THREE.TorusGeometry(0.72, 0.048, 12, 40),
       goldMat
     );
     g.add(this.reactorInnerRing);
 
     this.reactorCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.32, 1),
+      new THREE.OctahedronGeometry(0.28, 1),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: 0xfef08a,
@@ -672,7 +672,7 @@ export class AutomationProps {
     g.add(this.reactorCore);
 
     this.reactorBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.65, 2.95, 20, 1, true),
+      new THREE.CylinderGeometry(0.16, 0.58, 2.3, 20, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xfde047,
         transparent: true,
@@ -682,7 +682,7 @@ export class AutomationProps {
         side: THREE.DoubleSide,
       })
     );
-    this.reactorBeam.position.y = -1.48;
+    this.reactorBeam.position.y = -1.15;
     g.add(this.reactorBeam);
 
     this.group.add(g);
@@ -772,7 +772,7 @@ export class AutomationProps {
         const ang = u * Math.PI * 5 + idx * 1.25;
         p.position.set(
           Math.cos(ang) * radius,
-          0.9 + u * 1.75,
+          1.95 + u * 1.75,
           Math.sin(ang) * radius
         );
         p.rotation.set(u * 6, ang, u * 4);

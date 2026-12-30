@@ -22,8 +22,17 @@ export class SeededRng {
     return val;
   }
 
+  /** 53bit 精度の一様乱数 [0, 1)。100億パック等の大範囲でも偏りゼロ */
+  next53(): number {
+    const a = Math.floor(this.next() * 4294967296) >>> 0;
+    const b = Math.floor(this.next() * 4294967296) >>> 0;
+    return ((a >>> 5) * 67108864 + (b >>> 6)) / 9007199254740992;
+  }
+
   int(minInclusive: number, maxInclusive: number): number {
-    return minInclusive + Math.floor(this.next() * (maxInclusive - minInclusive + 1));
+    const span = maxInclusive - minInclusive + 1;
+    const r = span > 0x10000000 ? this.next53() : this.next();
+    return minInclusive + Math.floor(r * span);
   }
 
   pick<T>(arr: readonly T[]): T {
@@ -38,6 +47,6 @@ export function createOmegaPackIndex(
   _standardMin: number,
   _standardMax: number
 ): number {
-  // 完全ランダム一本化（1〜1,000,000パック目のどこか1パックに封入）
+  // 完全ランダム一本化（1〜100億パック目のどこか1パックに均等封入）
   return rng.int(1, totalPacks);
 }

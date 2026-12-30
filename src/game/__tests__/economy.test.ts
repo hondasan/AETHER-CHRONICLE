@@ -3,16 +3,18 @@ import { MACHINES } from '../../data/upgrades';
 import {
   computeCardSellPrice,
   computeFirstDiscoveryBonus,
+  estimateExpectedMoneyPerPack,
   FOIL_PRICE_MULTIPLIER,
   FIRST_DISCOVERY_BONUS_MULTIPLIER,
   getFinishRates,
   getMachineBulkCost,
   getMachineCost,
+  getMaxAffordableMachineCount,
   getPriceMultiplier,
   getTotalPacksPerSecond,
 } from '../economy';
 import { FINISH_ORDER } from '../../types/card';
-import { formatYen, formatYenCompact } from '../../utils/format';
+import { formatEta, formatRate, formatYen, formatYenCompact } from '../../utils/format';
 
 describe('economy 計算ロジック & 設備10種 & 日本語金額フォーマット', () => {
   it('設備が全10種類（T1〜T10）で揃っている', () => {
@@ -75,14 +77,45 @@ describe('economy 計算ロジック & 設備10種 & 日本語金額フォーマ
     const base = getTotalPacksPerSecond(machines, []);
     const oc = getTotalPacksPerSecond(machines, ['reactor_oc_1']);
     expect(oc).toBeCloseTo(base * 3.0);
+    const synced = getTotalPacksPerSecond(machines, [
+      'reactor_oc_1',
+      'global_sync_1',
+      'global_sync_2',
+      'global_sync_3',
+    ]);
+    expect(synced).toBeCloseTo(oc * 15.0);
+
+    // 100億パック完掘で T9/T10/T10 OC を大幅に上回る資金へ到達可能
+    const evMax = estimateExpectedMoneyPerPack(10_000, [
+      'buyer_route_1',
+      'buyer_route_2',
+      'buyer_route_3',
+      'buyer_route_4',
+      'buyer_route_5',
+      'buyer_route_6',
+      'foil_light_1',
+      'foil_light_2',
+      'foil_light_3',
+    ]);
+    expect(evMax * 10_000_000_000).toBeGreaterThan(180_000_000_000_000 * 10);
+
+    // MAX購入計算
+    const maxBuy = getMaxAffordableMachineCount('part_timer', 0, 20_000);
+    expect(maxBuy.count).toBeGreaterThanOrEqual(3);
+    expect(maxBuy.totalCost).toBeLessThanOrEqual(20_000);
   });
 
-  it('小学生でもインフレが分かる日本語金額単位（万・億・兆・京）で表記される', () => {
+  it('小学生でもインフレが分かる日本語金額単位（万・億・兆・京・垓）と速度表記・ETAが機能する', () => {
     expect(formatYen(5_000)).toBe('¥5,000');
-    expect(formatYen(180_000_000_000)).toBe('¥1,800億'.replace(',', ''));
+    expect(formatYen(180_000_000_000)).toBe('¥1800億');
     expect(formatYen(2_200_000_000_000)).toBe('¥2.2兆');
     expect(formatYen(180_000_000_000_000)).toBe('¥180兆');
     expect(formatYen(25_000_000_000_000_000)).toBe('¥2.5京');
+    expect(formatYen(300_000_000_000_000_000_000)).toBe('¥3垓');
     expect(formatYenCompact(12_500)).toBe('¥1.25万');
+    expect(formatRate(25_000)).toBe('2.5万');
+    expect(formatRate(125_000_000)).toBe('1.25億');
+    expect(formatEta(45)).toBe('あと約 45秒');
+    expect(formatEta(180)).toBe('あと約 3分');
   });
 });

@@ -96,7 +96,7 @@ export function EndingScreen() {
               <div className="flex items-center gap-2 text-xs font-mono-tech font-bold text-amber-600 tracking-widest">
                 <Award className="w-4 h-4" />
                 {clearStats.allPacksCleared
-                  ? 'ALL CLEAR // 10,000,000 PACKS 完掘'
+                  ? 'ALL CLEAR // 10,000,000,000 PACKS 完掘'
                   : `ARCHIVE COMPLETE // ${omegaCard.code}`}
               </div>
               <div className="flex items-center gap-1.5">
@@ -116,7 +116,7 @@ export function EndingScreen() {
               {clearStats.allPacksCleared ? '完全完掘達成！' : '発掘完了。'}
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-neutral-700 leading-relaxed">
-              10,000,000パックの山の中から、
+              10,000,000,000パック（100億）の山の中から、
               <strong className="text-[#111315]">《{omegaCard.nameJa}》</strong>
               （<span className="font-mono-tech font-bold">0001 / 0001</span>）を掘り当て、
               永続「超ウルトラレア図鑑」に記録しました。

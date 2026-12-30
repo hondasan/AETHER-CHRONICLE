@@ -15,13 +15,25 @@ import {
   Sparkles,
   Archive,
   Flag,
+  Clock,
+  X,
 } from 'lucide-react';
 import { getCardById } from '../../data/cardCatalog';
-import { getManualGrabCount, getTotalPacksPerSecond } from '../../game/economy';
+import {
+  getManualGrabCount,
+  getTotalPacksPerSecond,
+  hasAnyAffordableShopItem,
+} from '../../game/economy';
 import { useGameStore } from '../../game/store';
 import { FINISH_META, RARITY_META } from '../../types/card';
 import { TOTAL_PACKS, type CameraPreset } from '../../types/game';
-import { formatNumber, formatRate, formatYenCompact } from '../../utils/format';
+import {
+  formatDuration,
+  formatNumber,
+  formatPacksCompact,
+  formatRate,
+  formatYenCompact,
+} from '../../utils/format';
 import { soundEngine } from '../../audio/soundEngine';
 
 interface Props {
@@ -43,6 +55,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const omegaPending = useGameStore((s) => s.omegaPending);
   const omegaFoundInRun = useGameStore((s) => s.omegaFoundInRun);
   const openFinishRunModal = useGameStore((s) => s.openFinishRunModal);
+  const offlineReport = useGameStore((s) => s.offlineReport);
+  const dismissOfflineReport = useGameStore((s) => s.dismissOfflineReport);
   const cleared = useGameStore((s) => s.cleared);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
   const activeDrawer = useGameStore((s) => s.activeDrawer);
@@ -74,6 +88,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const grabCount = getManualGrabCount(upgrades);
   const hasBulkFlick = upgrades.includes('bulk_flick');
   const hasQuickSell = upgrades.includes('quick_sell_all');
+  const canAffordShop =
+    !cleared && hasAnyAffordableShopItem(money, machines, upgrades);
   const allProtected =
     currentHand.length > 0 && currentHand.every((c) => c.protected);
 
@@ -140,17 +156,17 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           </div>
 
           {/* 残パック数 */}
-          <div className="pointer-events-auto arch-glass rounded-xl text-slate-900 px-3 sm:px-4 py-2 flex flex-col justify-center min-w-[132px] sm:min-w-[250px]">
+          <div className="pointer-events-auto arch-glass rounded-xl text-slate-900 px-2.5 sm:px-4 py-2 flex flex-col justify-center min-w-[138px] sm:min-w-[270px]">
             <div className="flex items-center justify-between gap-2 text-[9px] font-mono-tech font-semibold text-slate-500 leading-none">
               <span>REMAINING</span>
               <span className="text-slate-700">{((openedPacks / TOTAL_PACKS) * 100).toFixed(2)}%</span>
             </div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
-              <span className="text-sm sm:text-lg font-mono-tech font-bold leading-tight text-slate-900">
+              <span className="text-xs sm:text-base font-mono-tech font-bold leading-tight text-slate-900 whitespace-nowrap">
                 {formatNumber(remaining)}
               </span>
-              <span className="hidden sm:inline text-[9px] font-mono-tech text-slate-500">
-                開封 {formatNumber(openedPacks)}
+              <span className="hidden sm:inline text-[9px] font-mono-tech text-slate-500 whitespace-nowrap">
+                開封 {formatPacksCompact(openedPacks)}
               </span>
             </div>
             <div className="h-1 rounded-full bg-slate-900/10 mt-1.5 overflow-hidden">
@@ -180,6 +196,35 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             </div>
           </button>
         </div>
+
+        {/* バックグラウンド／放置進行復帰サマリー */}
+        {offlineReport && !omegaPending && (
+          <div className="max-w-lg mx-auto mt-2.5 arch-glass-dark rounded-xl text-white px-4 py-2.5 flex items-center justify-between gap-3 pointer-events-auto animate-toast-in border border-emerald-400/35">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="shrink-0 w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono-tech text-emerald-300 tracking-wider">
+                  BACKGROUND REPORT // 経過 {formatDuration(offlineReport.elapsedSeconds)}
+                </div>
+                <div className="text-xs font-semibold text-slate-100 truncate mt-0.5">
+                  開封 {formatPacksCompact(offlineReport.packsProcessed)} ・ +{formatYenCompact(offlineReport.earnedMoney)}
+                  {offlineReport.newCards > 0 ? ` ・ 新規 ${offlineReport.newCards}種` : ''}
+                  {offlineReport.hitOmega ? ' ・ OMEGA検出!' : ''}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dismissOfflineReport}
+              className="p-1 rounded-md hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer shrink-0"
+              aria-label="閉じる"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* OMEGA 緊急停止バナー */}
         {omegaPending && (
@@ -410,7 +455,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                   soundEngine.playClick();
                   setActiveDrawer(activeDrawer === 'shop' ? 'none' : 'shop');
                 }}
-                className={`px-2.5 sm:px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                className={`relative px-2.5 sm:px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                   activeDrawer === 'shop'
                     ? 'arch-btn-primary'
                     : 'arch-btn-dark hover:brightness-110 text-amber-300'
@@ -418,6 +463,12 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               >
                 <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>設備</span>
+                {canAffordShop && activeDrawer !== 'shop' && (
+                  <span
+                    className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 text-emerald-400 led-dot animate-pulse border border-slate-900"
+                    aria-label="購入可能な項目あり"
+                  />
+                )}
               </button>
             )}
             <button

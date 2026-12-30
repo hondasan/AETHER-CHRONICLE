@@ -56,6 +56,11 @@ export type UpgradeId =
   | 'buyer_route_2'
   | 'buyer_route_3'
   | 'buyer_route_4'
+  | 'buyer_route_5'
+  | 'buyer_route_6'
+  | 'global_sync_1'
+  | 'global_sync_2'
+  | 'global_sync_3'
   | 'foil_light_1'
   | 'foil_light_2'
   | 'foil_light_3';
@@ -114,8 +119,17 @@ export interface ClearStats {
   autoOpenedPacks: number;
 }
 
-export interface SaveDataV3 {
-  version: 3;
+export interface OfflineReport {
+  elapsedSeconds: number;
+  packsProcessed: number;
+  earnedMoney: number;
+  newCards: number;
+  hitOmega: boolean;
+}
+
+export interface SaveDataV4 {
+  version: 4;
+  lastSavedAt: number;
   mode: GameMode;
   money: number;
   totalEarnedMoney: number;
@@ -152,7 +166,8 @@ export interface GameSettings {
   quality: QualityLevel;
 }
 
-export const TOTAL_PACKS = 10_000_000;
+export const APP_VERSION = 'v2.0.0';
+export const TOTAL_PACKS = 10_000_000_000;
 export const TOTAL_CARDS = 10_000;
 export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 10;
 export const CARDS_PER_PACK = 5;
@@ -162,5 +177,5 @@ export const OMEGA_CARD_IDS: number[] = [
   10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010,
 ];
 export const OMEGA_TOTAL_COUNT = OMEGA_CARD_IDS.length;
-export const STANDARD_OMEGA_MIN = 6_500_000;
-export const STANDARD_OMEGA_MAX = 9_850_000;
+export const STANDARD_OMEGA_MIN = 6_500_000_000;
+export const STANDARD_OMEGA_MAX = 9_850_000_000;

@@ -409,7 +409,7 @@ export function createBoosterPackTexture(isOmega = false): THREE.CanvasTexture {
  * 折り重なったアルミブースターパックの集合PBRテクスチャ（Albedo + Bump + Roughness）。
  * 円錐土台の引き伸ばし感を完全に消し、山の奥までびっしりパックが詰まった密度感を軽量1ドローコールで演出。
  */
-export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
+export function createPackPileTextures(repeatX = 9.5, repeatY = 6.5) {
   const size = 512;
   const diffCanvas = document.createElement('canvas');
   diffCanvas.width = size;
@@ -426,12 +426,12 @@ export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
   roughCanvas.height = size;
   const rctx = roughCanvas.getContext('2d')!;
 
-  // 深い隙間AOベース
-  dctx.fillStyle = '#090e18';
+  // 深い隙間AOベース（濃紺メタリックで隙間が黒穴にならない）
+  dctx.fillStyle = '#121b2c';
   dctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#141414';
   bctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = '#d8d8d8';
+  rctx.fillStyle = '#c8c8c8';
   rctx.fillRect(0, 0, size, size);
 
   let seed = 0x9e3779b9;
@@ -454,40 +454,47 @@ export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
       for (let oy = -1; oy <= 1; oy++) {
         const px = cx + ox * size;
         const py = cy + oy * size;
-        if (px < -140 || px > size + 140 || py < -140 || py > size + 140) continue;
+        if (px < -120 || px > size + 120 || py < -120 || py > size + 120) continue;
 
         // 1. Albedo
         dctx.save();
         dctx.translate(px, py);
         dctx.rotate(angle);
-        dctx.fillStyle = 'rgba(0,0,0,0.52)';
-        dctx.fillRect(-pw / 2 + 4, -ph / 2 + 6, pw + 2, ph + 2);
+        dctx.fillStyle = 'rgba(0,0,0,0.58)';
+        dctx.fillRect(-pw / 2 + 3, -ph / 2 + 5, pw + 2, ph + 2);
 
         const bodyGrad = dctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2);
-        const b0 = Math.round(28 + shade * 38);
-        const b1 = Math.round(48 + shade * 60);
-        const b2 = Math.round(82 + shade * 82);
+        const b0 = Math.round(32 + shade * 42);
+        const b1 = Math.round(54 + shade * 64);
+        const b2 = Math.round(92 + shade * 88);
         bodyGrad.addColorStop(0, `rgb(${b0}, ${b1}, ${b2})`);
-        bodyGrad.addColorStop(0.45, `rgb(${Math.min(255, b1 + 36)}, ${Math.min(255, b2 + 40)}, ${Math.min(255, b2 + 68)})`);
+        bodyGrad.addColorStop(0.45, `rgb(${Math.min(255, b1 + 40)}, ${Math.min(255, b2 + 44)}, ${Math.min(255, b2 + 72)})`);
         bodyGrad.addColorStop(1, `rgb(${b0 - 8}, ${b1 - 6}, ${b2 - 12})`);
         dctx.fillStyle = bodyGrad;
         dctx.fillRect(-pw / 2, -ph / 2, pw, ph);
 
-        // 上下銀アルミ圧着縁（クリンプ）
-        const foilH = ph * 0.11;
-        dctx.fillStyle = `rgb(${180 + Math.round(shade * 48)}, ${190 + Math.round(shade * 45)}, ${206 + Math.round(shade * 38)})`;
+        // 上下銀アルミ圧着縁（シャープなクリンプ）
+        const foilH = ph * 0.115;
+        dctx.fillStyle = `rgb(${188 + Math.round(shade * 48)}, ${198 + Math.round(shade * 44)}, ${214 + Math.round(shade * 36)})`;
         dctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
         dctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
 
+        // クリンプ縦筋
+        dctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        for (let sx = -pw / 2 + 3; sx < pw / 2 - 2; sx += 5) {
+          dctx.fillRect(sx, -ph / 2, 1.5, foilH);
+          dctx.fillRect(sx, ph / 2 - foilH, 1.5, foilH);
+        }
+
         // パック表面の極細ロゴ帯
-        dctx.fillStyle = isAccent ? 'rgba(250, 204, 21, 0.72)' : 'rgba(56, 189, 248, 0.58)';
+        dctx.fillStyle = isAccent ? 'rgba(250, 204, 21, 0.78)' : 'rgba(56, 189, 248, 0.64)';
         dctx.fillRect(-pw * 0.34, -ph * 0.08, pw * 0.68, ph * 0.12);
-        dctx.fillStyle = 'rgba(248,250,252,0.52)';
+        dctx.fillStyle = 'rgba(248,250,252,0.58)';
         dctx.fillRect(-pw * 0.28, -ph * 0.24, pw * 0.56, ph * 0.06);
 
         // 細いアルミ反射ハイライト
-        dctx.strokeStyle = 'rgba(255,255,255,0.45)';
-        dctx.lineWidth = 1.4;
+        dctx.strokeStyle = 'rgba(255,255,255,0.52)';
+        dctx.lineWidth = 1.3;
         dctx.strokeRect(-pw / 2 + 1, -ph / 2 + 1, pw - 2, ph - 2);
         dctx.restore();
 
@@ -495,10 +502,10 @@ export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
         bctx.save();
         bctx.translate(px, py);
         bctx.rotate(angle);
-        const bv = Math.round(90 + shade * 155);
+        const bv = Math.round(88 + shade * 158);
         const bg = bctx.createRadialGradient(0, 0, pw * 0.1, 0, 0, ph * 0.62);
-        bg.addColorStop(0, `rgb(${Math.min(255, bv + 28)},${Math.min(255, bv + 28)},${Math.min(255, bv + 28)})`);
-        bg.addColorStop(1, `rgb(${Math.max(40, bv - 32)},${Math.max(40, bv - 32)},${Math.max(40, bv - 32)})`);
+        bg.addColorStop(0, `rgb(${Math.min(255, bv + 32)},${Math.min(255, bv + 32)},${Math.min(255, bv + 32)})`);
+        bg.addColorStop(1, `rgb(${Math.max(36, bv - 36)},${Math.max(36, bv - 36)},${Math.max(36, bv - 36)})`);
         bctx.fillStyle = bg;
         bctx.fillRect(-pw / 2, -ph / 2, pw, ph);
         bctx.restore();
@@ -507,9 +514,9 @@ export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
         rctx.save();
         rctx.translate(px, py);
         rctx.rotate(angle);
-        rctx.fillStyle = `rgb(${55 + Math.round((1 - shade) * 38)},${55 + Math.round((1 - shade) * 38)},${55 + Math.round((1 - shade) * 38)})`;
+        rctx.fillStyle = `rgb(${50 + Math.round((1 - shade) * 38)},${50 + Math.round((1 - shade) * 38)},${50 + Math.round((1 - shade) * 38)})`;
         rctx.fillRect(-pw / 2, -ph / 2, pw, ph);
-        rctx.fillStyle = '#242424';
+        rctx.fillStyle = '#202020';
         rctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
         rctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
         rctx.restore();
@@ -517,14 +524,14 @@ export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
     }
   };
 
-  for (let i = 0; i < 84; i++) {
+  for (let i = 0; i < 124; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
-    const pw = 66 + rand() * 26;
+    const pw = 52 + rand() * 22;
     const ph = pw * (1.58 + rand() * 0.12);
     const angle = rand() * Math.PI * 2;
-    const shade = Math.min(1, 0.18 + (i / 84) * 0.82);
-    drawSinglePack(cx, cy, pw, ph, angle, shade, rand() > 0.72);
+    const shade = Math.min(1, 0.2 + (i / 124) * 0.8);
+    drawSinglePack(cx, cy, pw, ph, angle, shade, rand() > 0.7);
   }
 
   const map = configureRepeat(new THREE.CanvasTexture(diffCanvas), repeatX, repeatY);

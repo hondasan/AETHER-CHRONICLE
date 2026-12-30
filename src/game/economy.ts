@@ -1,6 +1,6 @@
 import { TOTAL_CARDS, type MachineId, type UpgradeId } from '../types/game';
-import { MACHINE_MAP } from '../data/upgrades';
-import { FINISH_META, RARITY_META, type CardFinish, type Rarity } from '../types/card';
+import { MACHINES, MACHINE_MAP, UPGRADES } from '../data/upgrades';
+import { FINISH_META, FINISH_ORDER, RARITY_META, type CardFinish, type Rarity } from '../types/card';
 
 export const FOIL_PRICE_MULTIPLIER = 3.0;
 export const FIRST_DISCOVERY_BONUS_MULTIPLIER = 0.5; // 初発見ボーナスは売却時に +50%
@@ -61,6 +61,14 @@ export function getMachineMultiplier(id: MachineId, upgrades: readonly UpgradeId
   return mul;
 }
 
+export function getGlobalSpeedMultiplier(upgrades: readonly UpgradeId[]): number {
+  let mul = 1;
+  if (upgrades.includes('global_sync_1')) mul *= 2.0;
+  if (upgrades.includes('global_sync_2')) mul *= 2.5;
+  if (upgrades.includes('global_sync_3')) mul *= 3.0;
+  return mul;
+}
+
 export function getTotalPacksPerSecond(
   machines: Record<MachineId, number>,
   upgrades: readonly UpgradeId[]
@@ -72,16 +80,23 @@ export function getTotalPacksPerSecond(
     const def = MACHINE_MAP[id];
     total += count * def.baseRate * getMachineMultiplier(id, upgrades);
   }
-  return total;
+  return total * getGlobalSpeedMultiplier(upgrades);
 }
 
-export function getManualGrabCount(upgrades: readonly UpgradeId[]): number {
-  if (upgrades.includes('grab_100')) return 100;
-  if (upgrades.includes('grab_25')) return 25;
-  if (upgrades.includes('grab_10')) return 10;
-  if (upgrades.includes('grab_5')) return 5;
-  if (upgrades.includes('grab_2')) return 2;
-  return 1;
+export function getMaxAffordableMachineCount(
+  id: MachineId,
+  ownedCount: number,
+  money: number
+): { count: number; totalCost: number } {
+  let count = 0;
+  let totalCost = 0;
+  while (count < 500) {
+    const next = getMachineCost(id, ownedCount + count);
+    if (totalCost + next > money) break;
+    totalCost += next;
+    count++;
+  }
+  return { count, totalCost };
 }
 
 export function getPriceMultiplier(
@@ -94,6 +109,8 @@ export function getPriceMultiplier(
   if (upgrades.includes('buyer_route_2')) routeBonus *= 2.0;
   if (upgrades.includes('buyer_route_3')) routeBonus *= 2.5;
   if (upgrades.includes('buyer_route_4')) routeBonus *= 3.0;
+  if (upgrades.includes('buyer_route_5')) routeBonus *= 3.0;
+  if (upgrades.includes('buyer_route_6')) routeBonus *= 4.0;
   return dexBonus * routeBonus;
 }
 
@@ -200,4 +217,57 @@ export function computeCardSellPrice(
 export function computeFirstDiscoveryBonus(sellPrice: number): number {
   if (sellPrice <= 0) return 0;
   return Math.floor(sellPrice * FIRST_DISCOVERY_BONUS_MULTIPLIER);
+}
+
+export function getManualGrabCount(upgrades: readonly UpgradeId[]): number {
+  if (upgrades.includes('grab_100')) return 100;
+  if (upgrades.includes('grab_25')) return 25;
+  if (upgrades.includes('grab_10')) return 10;
+  if (upgrades.includes('grab_5')) return 5;
+  if (upgrades.includes('grab_2')) return 2;
+  return 1;
+}
+
+/** 現在の強化状態における1パックあたりの期待売却収益（ETA予測用） */
+export function estimateExpectedMoneyPerPack(
+  discoveredCount: number,
+  upgrades: readonly UpgradeId[]
+): number {
+  const rarities: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC'];
+  const normTotal = rarities.reduce((s, r) => s + RARITY_META[r].dropWeight, 0);
+  const highTotal = rarities.reduce((s, r) => s + RARITY_META[r].highSlotWeight, 0);
+  const globalMul = getPriceMultiplier(discoveredCount, upgrades);
+
+  let expectedPerNormal = 0;
+  let expectedPerHigh = 0;
+  for (const r of rarities) {
+    const rates = getFinishRates(r, discoveredCount, upgrades);
+    let avgFinishMul = 0;
+    for (const f of FINISH_ORDER) {
+      avgFinishMul += rates[f] * FINISH_META[f].priceMultiplier;
+    }
+    const cardEv = RARITY_META[r].basePrice * avgFinishMul * globalMul;
+    expectedPerNormal += (RARITY_META[r].dropWeight / normTotal) * cardEv;
+    expectedPerHigh += (RARITY_META[r].highSlotWeight / highTotal) * cardEv;
+  }
+  return expectedPerNormal * 4 + expectedPerHigh;
+}
+
+/** 現在購入可能な設備または未導入アップグレードが1つ以上あるか（HUD LED通知用） */
+export function hasAnyAffordableShopItem(
+  money: number,
+  machines: Record<MachineId, number>,
+  upgrades: readonly UpgradeId[]
+): boolean {
+  for (const m of MACHINES) {
+    if (money >= getMachineCost(m.id, machines[m.id] ?? 0)) return true;
+  }
+  for (const u of UPGRADES) {
+    if (upgrades.includes(u.id)) continue;
+    const reqUpOk = !u.requires || upgrades.includes(u.requires);
+    const reqMachOk =
+      !u.requiresMachine || (machines[u.requiresMachine.id] ?? 0) >= u.requiresMachine.count;
+    if (reqUpOk && reqMachOk && money >= u.cost) return true;
+  }
+  return false;
 }
