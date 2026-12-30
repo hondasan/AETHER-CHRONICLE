@@ -248,6 +248,62 @@ export class ManualOpenRig {
     return true;
   }
 
+  /** パック保持状態なら即座にビリッと開封 */
+  public triggerRipNow(): boolean {
+    if (this.mode === 'holding' || this.mode === 'omega_hold') {
+      this.completeRip();
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * 固定ボタン／Space単押し用の統合アクション。
+   * 1) idle → パック取得  2) holding/omega_hold → 即開封  3) revealed → 一括売却（未解放なら1枚売却）
+   */
+  public triggerPrimaryAction(allowSellAll: boolean): boolean {
+    if (this.mode === 'idle') {
+      return this.forceStartPackGrab();
+    }
+    if (this.mode === 'holding' || this.mode === 'omega_hold') {
+      return this.triggerRipNow();
+    }
+    if (this.mode === 'revealed') {
+      const allProt =
+        this.handMeshes.length > 0 &&
+        this.handMeshes.every((h) => h.pulled.protected || isOmegaCardId(h.pulled.cardId));
+      if (allowSellAll || allProt) {
+        this.triggerSellAll();
+        return true;
+      }
+      return this.triggerSellOne() > 0;
+    }
+    return false;
+  }
+
+  /**
+   * 長押し／連続開封トグル用の安全1ステップ進行。
+   * omega_hold では自動開封せず停止し、全カード保護時も停止してプレイヤーの意図を守る。
+   */
+  public advanceRapidStep(allowSellAll: boolean): boolean {
+    if (this.mode === 'idle') {
+      return this.forceStartPackGrab();
+    }
+    if (this.mode === 'holding') {
+      return this.triggerRipNow();
+    }
+    if (this.mode === 'revealed') {
+      if (!allowSellAll) return false;
+      const hasSellable = this.handMeshes.some(
+        (h) => !h.pulled.protected && !isOmegaCardId(h.pulled.cardId)
+      );
+      if (!hasSellable) return false;
+      this.triggerSellAll();
+      return true;
+    }
+    return false;
+  }
+
   /** HUD側からの保護ロック変更を3Dリグへ同期 */
   public syncProtectedFromStore(hand: PulledCard[]) {
     if (this.mode !== 'revealed') return;
@@ -442,16 +498,8 @@ export class ManualOpenRig {
       card.dragging = false;
       this.activeDragCard = null;
 
-      // 短いタップ = 保護ロック切替
-      if (totalDist < 0.055 && elapsedMs < 280) {
-        if (!isOmegaCardId(card.pulled.cardId)) {
-          card.pulled.protected = !card.pulled.protected;
-          this.cb.onProtectToggled(card.pulled.uid);
-        }
-        return;
-      }
-
       // 下方向または右方向へフリック/ドロップしたら売却ボックスへ放り込む！
+      // （誤爆防止のため、3Dカード短タップでの保護ロック切替は廃止し、HUDの🔒ボタン専用に統一）
       const movedToSell = ndcY < -0.18 || ndcX > 0.28 || totalDist > 0.22;
       if (movedToSell && !card.pulled.protected && !isOmegaCardId(card.pulled.cardId)) {
         if (this.cb.canBulkFlick() && totalDist > 0.36 && ndcX > 0.15) {

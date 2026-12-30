@@ -179,7 +179,7 @@ export interface GameSettings {
   quality: QualityLevel;
 }
 
-export const APP_VERSION = 'v3.0.0';
+export const APP_VERSION = 'v3.1.0';
 export const TOTAL_PACKS = 1_000_000_000_000;
 export const TOTAL_CARDS = 10_000;
 export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 10;

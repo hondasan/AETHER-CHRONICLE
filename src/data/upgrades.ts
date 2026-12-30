@@ -186,7 +186,7 @@ export const UPGRADES: UpgradeDefinition[] = [
     id: 'quick_sell_all',
     nameJa: 'クイック一括売却スイッチ',
     nameEn: 'QUICK SELL CHUTE',
-    descriptionJa: '保護済み以外の開封カードをワンタップで売却ボックスへ一斉投擲するボタンが解放される。',
+    descriptionJa: '保護済み以外の開封カードをワンタップで一括売却でき、さらにボタン／Space長押し＆連続開封スイッチで高速連打できるようになる。',
     cost: 2_800,
     category: 'manual',
     requires: 'bulk_flick',

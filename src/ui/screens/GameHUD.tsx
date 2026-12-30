@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ShoppingCart,
   BookOpen,
@@ -12,11 +12,13 @@ import {
   AlertTriangle,
   Award,
   Lock,
+  Unlock,
   Sparkles,
   Archive,
   Flag,
   Clock,
   X,
+  Repeat,
 } from 'lucide-react';
 import { getCardById } from '../../data/cardCatalog';
 import {
@@ -37,11 +39,16 @@ import {
 import { soundEngine } from '../../audio/soundEngine';
 
 interface Props {
-  onGrabPack: () => void;
-  onSellAll: () => void;
+  onPrimaryAction: () => void;
+  onRapidHoldChange: (active: boolean) => void;
+  onRapidToggleChange: (active: boolean) => void;
 }
 
-export function GameHUD({ onGrabPack, onSellAll }: Props) {
+export function GameHUD({
+  onPrimaryAction,
+  onRapidHoldChange,
+  onRapidToggleChange,
+}: Props) {
   const money = useGameStore((s) => s.money);
   const openedPacks = useGameStore((s) => s.openedPacks);
   const machines = useGameStore((s) => s.machines);
@@ -70,6 +77,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const debugJumpNearOmega = useGameStore((s) => s.debugJumpNearOmega);
   const debugSetRemaining = useGameStore((s) => s.debugSetRemaining);
 
+  const [rapidAutoOn, setRapidAutoOn] = useState(false);
+
   // 古い売却ポップアップを自動消去
   useEffect(() => {
     if (sellPopups.length === 0) return;
@@ -94,6 +103,37 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
     !cleared && hasAnyAffordableShopItem(money, machines, upgrades);
   const allProtected =
     currentHand.length > 0 && currentHand.every((c) => c.protected);
+
+  // 安全停止条件（ドロワー開・OMEGA検出・クリア・別視点・全保護・残0）
+  useEffect(() => {
+    const mustStop =
+      !hasQuickSell ||
+      omegaPending ||
+      cleared ||
+      activeDrawer !== 'none' ||
+      cameraPreset !== 'work' ||
+      remaining === 0 ||
+      (manualPhase === 'revealed' && allProtected);
+    if (mustStop && rapidAutoOn) {
+      setRapidAutoOn(false);
+      onRapidToggleChange(false);
+    }
+    if (mustStop) {
+      onRapidHoldChange(false);
+    }
+  }, [
+    hasQuickSell,
+    omegaPending,
+    cleared,
+    activeDrawer,
+    cameraPreset,
+    remaining,
+    manualPhase,
+    allProtected,
+    rapidAutoOn,
+    onRapidToggleChange,
+    onRapidHoldChange,
+  ]);
 
   const isDebug =
     typeof window !== 'undefined' &&
@@ -352,7 +392,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             </button>
           )}
 
-        {/* 展開カード査定チップバー（カードごとの価値・NEW+50%・保護ロックが一目でわかる） */}
+        {/* 展開カード査定チップバー（誤爆防止：保護切替は右上の小さな🔒ボタン専用） */}
         {activeDrawer === 'none' && manualPhase === 'revealed' && currentHand.length > 0 && (
           <div className="w-full max-w-3xl grid grid-cols-5 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1 sm:gap-1.5 pb-0.5 pointer-events-auto">
             {currentHand.map((card) => {
@@ -360,54 +400,82 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               const meta = RARITY_META[def.rarity];
               const totalVal = card.sellPrice + card.firstDiscoveryBonus;
               return (
-                <button
+                <div
                   key={card.uid}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.unlock();
-                    soundEngine.playClick();
-                    toggleProtectCard(card.uid);
-                  }}
-                  className={`min-w-0 px-1.5 sm:px-2.5 py-1.5 rounded-lg text-left transition cursor-pointer sm:min-w-[112px] sm:max-w-[138px] backdrop-blur-md border ${
+                  className={`min-w-0 overflow-hidden px-1.5 sm:px-2.5 py-1.5 rounded-lg text-left transition sm:min-w-[118px] sm:max-w-[144px] backdrop-blur-md border ${
                     card.protected
                       ? 'bg-emerald-50/92 border-emerald-500/70 shadow-sm'
-                      : 'arch-glass hover:bg-white'
+                      : 'arch-glass'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-0.5">
-                    <span
-                      className="px-1 text-[8px] sm:text-[9px] font-mono-tech font-black leading-tight rounded-sm shrink-0"
-                      style={{ backgroundColor: meta.bgColor, color: meta.color }}
-                    >
-                      {meta.label}
-                    </span>
-                    <div className="flex items-center gap-0.5 min-w-0">
+                  <div className="flex items-center justify-between gap-0.5 min-w-0">
+                    <div className="flex items-center gap-0.5 min-w-0 overflow-hidden">
+                      <span
+                        className="px-1 text-[8px] sm:text-[9px] font-mono-tech font-black leading-tight rounded-sm shrink-0"
+                        style={{ backgroundColor: meta.bgColor, color: meta.color }}
+                      >
+                        {meta.label}
+                      </span>
+                      {card.isNew && (
+                        <span className="hidden sm:inline text-[8px] font-black bg-rose-500 text-white px-0.5 leading-tight shrink-0 rounded-[2px]">
+                          N
+                        </span>
+                      )}
                       {card.finish !== 'NORMAL' && card.finish !== 'FOIL' && (
                         <span
-                          className="text-[7px] font-black text-[#111315] px-0.5 leading-tight shrink-0 whitespace-nowrap rounded-[2px]"
+                          className="hidden sm:inline text-[7px] font-black text-[#111315] px-0.5 leading-tight shrink-0 whitespace-nowrap rounded-[2px]"
                           style={{ backgroundColor: FINISH_META[card.finish].color }}
                         >
                           {FINISH_META[card.finish].shortJa}
                         </span>
                       )}
                       {card.finish === 'FOIL' && (
-                        <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />
+                        <Sparkles className="hidden sm:inline w-3 h-3 text-amber-500 shrink-0" />
                       )}
-                      {card.isNew && (
-                        <span className="text-[7px] sm:text-[8px] font-black bg-rose-500 text-white px-0.5 leading-tight shrink-0">
-                          N
-                        </span>
-                      )}
-                      {card.protected && <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-700 shrink-0" />}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.unlock();
+                        soundEngine.playClick();
+                        toggleProtectCard(card.uid);
+                      }}
+                      aria-label={card.protected ? '保護ロック解除' : '保護ロック'}
+                      title={card.protected ? '保護ロック解除' : '保護ロック'}
+                      className={`p-0.5 rounded cursor-pointer transition shrink-0 ${
+                        card.protected
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-400 hover:text-slate-700 hover:bg-slate-900/10'
+                      }`}
+                    >
+                      {card.protected ? (
+                        <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      ) : (
+                        <Unlock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      )}
+                    </button>
                   </div>
                   <div className="text-[8px] sm:text-[9px] font-bold text-neutral-700 truncate mt-0.5">
                     {def.nameJa}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-black text-[#111315] leading-tight truncate">
-                    {formatYenCompact(totalVal)}
+                  <div className="flex items-center justify-between gap-0.5 min-w-0">
+                    <span className="text-[10px] sm:text-[11px] font-black text-[#111315] leading-tight truncate">
+                      {formatYenCompact(totalVal)}
+                    </span>
+                    <span className="flex sm:hidden items-center gap-0.5 shrink-0">
+                      {card.isNew && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title="NEW" />
+                      )}
+                      {card.finish !== 'NORMAL' && (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: FINISH_META[card.finish].dotColor }}
+                          title={FINISH_META[card.finish].shortJa}
+                        />
+                      )}
+                    </span>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -418,38 +486,6 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           <div className="arch-glass-dark rounded-full text-slate-100 px-3.5 py-1.5 text-[10px] sm:text-xs font-medium text-center flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 text-amber-400 led-dot shrink-0" />
             <span>{hintText}</span>
-          </div>
-        )}
-
-        {/* 手動アクション（ワンタップパック取得 / 段階解放された一括売却） */}
-        {activeDrawer === 'none' && !cleared && (
-          <div className="flex items-center gap-2 pointer-events-auto">
-            {manualPhase === 'idle' && remaining > 0 && (cameraPreset === 'work' || cameraPreset === 'omega') && (
-              <button
-                type="button"
-                onClick={onGrabPack}
-                className="px-5 sm:px-7 py-2.5 rounded-xl arch-btn-primary hover:brightness-105 active:scale-[0.98] font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition"
-              >
-                <Package className="w-4 h-4" />
-                パックを取る {grabCount > 1 ? `(${grabCount})` : ''}
-              </button>
-            )}
-
-            {/* 一括売却ボタンは「クイック一括売却スイッチ」解放後のみ表示（全部保護時は進行用ボタンを表示） */}
-            {manualPhase === 'revealed' && currentHand.length > 0 && (hasQuickSell || allProtected) && (
-              <button
-                type="button"
-                onClick={onSellAll}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition active:scale-[0.98] border shadow-lg backdrop-blur-md ${
-                  allProtected
-                    ? 'bg-sky-500/92 hover:bg-sky-400 text-white border-sky-200/50'
-                    : 'bg-emerald-500/92 hover:bg-emerald-400 text-white border-emerald-200/50'
-                }`}
-              >
-                {allProtected ? <Archive className="w-4 h-4" /> : <Send className="w-4 h-4" />}
-                {allProtected ? '保護カードを図鑑にしまう' : '一括で売却ボックスへ'}
-              </button>
-            )}
           </div>
         )}
 
@@ -476,6 +512,90 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             クリア証明書を表示
           </button>
         )}
+
+        {/* 固定位置メインアクションバー（連打してもボタン位置が絶対にズレない） */}
+        {activeDrawer === 'none' &&
+          !cleared &&
+          (remaining > 0 || manualPhase !== 'idle') &&
+          (cameraPreset === 'work' || cameraPreset === 'omega') && (
+            <div className="flex items-center justify-center gap-2 pointer-events-auto min-h-[44px]">
+              <button
+                type="button"
+                onClick={onPrimaryAction}
+                onPointerDown={() => {
+                  if (hasQuickSell) onRapidHoldChange(true);
+                }}
+                onPointerUp={() => onRapidHoldChange(false)}
+                onPointerLeave={() => onRapidHoldChange(false)}
+                onPointerCancel={() => onRapidHoldChange(false)}
+                className={`px-5 sm:px-7 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition active:scale-[0.98] select-none touch-none ${
+                  manualPhase === 'revealed'
+                    ? allProtected
+                      ? 'bg-sky-500/92 hover:bg-sky-400 text-white border border-sky-200/50 shadow-lg backdrop-blur-md'
+                      : 'bg-emerald-500/92 hover:bg-emerald-400 text-white border border-emerald-200/50 shadow-lg backdrop-blur-md'
+                    : 'arch-btn-primary hover:brightness-105'
+                }`}
+              >
+                {manualPhase === 'revealed' ? (
+                  allProtected ? (
+                    <>
+                      <Archive className="w-4 h-4" />
+                      <span>保護カードを図鑑にしまう</span>
+                    </>
+                  ) : hasQuickSell ? (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>一括で売却ボックスへ</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>1枚売却（またはフリック）</span>
+                    </>
+                  )
+                ) : manualPhase === 'holding' || manualPhase === 'omega_climax' ? (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>ビリッと開封！</span>
+                  </>
+                ) : (
+                  <>
+                    <Package className="w-4 h-4" />
+                    <span>
+                      パックを取る {grabCount > 1 ? `(${grabCount})` : ''}
+                    </span>
+                    {hasQuickSell && (
+                      <span className="hidden sm:inline text-[10px] font-mono-tech opacity-75 ml-0.5">
+                        長押し連打
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+
+              {hasQuickSell && !omegaPending && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.unlock();
+                    soundEngine.playClick();
+                    const next = !rapidAutoOn;
+                    setRapidAutoOn(next);
+                    onRapidToggleChange(next);
+                  }}
+                  className={`px-3 sm:px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition border backdrop-blur-md shadow-sm ${
+                    rapidAutoOn
+                      ? 'bg-amber-400 text-slate-950 border-amber-200 animate-pulse'
+                      : 'arch-glass-dark text-slate-100 border-white/15 hover:brightness-115'
+                  }`}
+                  aria-pressed={rapidAutoOn}
+                >
+                  <Repeat className="w-3.5 h-3.5 shrink-0" />
+                  <span>連続開封 {rapidAutoOn ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+            </div>
+          )}
 
         {/* メインドック（すりガラス精密コントロールバー） */}
         <div className="w-full max-w-2xl flex items-center justify-between gap-1.5 arch-glass rounded-2xl p-1.5 pointer-events-auto overflow-hidden">

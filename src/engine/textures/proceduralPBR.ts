@@ -405,11 +405,251 @@ export function createBoosterPackTexture(isOmega = false): THREE.CanvasTexture {
   return tex;
 }
 
+/** 実物アルミブースターパック裏面テクスチャ（背貼りフィン・バーコード・圧着ギザ付き） */
+export function createBoosterPackBackTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 896;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // 明るい銀アルミ蒸着フィルムのリアルなグラデーション
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#c8d0dc');
+  bg.addColorStop(0.22, '#e8edf5');
+  bg.addColorStop(0.45, '#b6c1d1');
+  bg.addColorStop(0.68, '#f1f5f9');
+  bg.addColorStop(0.88, '#9aa7b8');
+  bg.addColorStop(1, '#dce3ec');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // 微細なアルミ横スジ＆光沢ムラ
+  for (let y = 0; y < h; y += 6) {
+    const alpha = 0.025 + ((y * 17) % 7) * 0.008;
+    ctx.fillStyle = y % 12 === 0 ? `rgba(255,255,255,${alpha})` : `rgba(15,23,42,${alpha})`;
+    ctx.fillRect(0, y, w, 3);
+  }
+
+  // 上下のアルミ圧着シール（クリンプギザ）
+  const drawCrimp = (yStart: number, ch: number) => {
+    ctx.fillStyle = '#aeb8c6';
+    ctx.fillRect(0, yStart, w, ch);
+    for (let x = 0; x < w; x += 7) {
+      ctx.fillStyle = x % 14 === 0 ? 'rgba(255,255,255,0.62)' : 'rgba(15,23,42,0.28)';
+      ctx.fillRect(x, yStart, 3.5, ch);
+    }
+    ctx.fillStyle = 'rgba(15,23,42,0.26)';
+    ctx.fillRect(0, yStart === 0 ? ch - 4 : yStart, w, 4);
+  };
+  drawCrimp(0, 62);
+  drawCrimp(h - 62, 62);
+
+  // 上部ロゴ表記
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '900 28px "Space Grotesk", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('AETHER CHRONICLE', w / 2 - 48, 128);
+  ctx.font = '700 17px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('SERIES 01 // ARCHIVE LOT', w / 2 - 48, 158);
+
+  // 規格注意ブロック（実物らしい細密印字）
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 15px "JetBrains Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('CONTAINS 5 RANDOM CARDS', 42, 224);
+  ctx.fillText('FOIL & ERROR VARIANTS', 42, 248);
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 12px "JetBrains Mono", monospace';
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(42, 272 + i * 16, 165 - (i % 3) * 26, 6);
+  }
+
+  // 右側の四角い認証枠
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(w - 168, 112, 126, 126);
+  ctx.fillStyle = '#334155';
+  ctx.font = '900 22px "Space Grotesk", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LOT 01', w - 105, 166);
+  ctx.font = '700 14px "JetBrains Mono", monospace';
+  ctx.fillText('SEALED', w - 105, 198);
+
+  // 下部バーコードブロック
+  const bcX = 52;
+  const bcY = h - 224;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillRect(bcX - 10, bcY - 10, 178, 108);
+  ctx.fillStyle = '#0f172a';
+  let bx = bcX;
+  for (let i = 0; i < 30; i++) {
+    const bw = i % 5 === 0 ? 6 : i % 3 === 0 ? 4 : 2;
+    if (i % 2 === 0) {
+      ctx.fillRect(bx, bcY, bw, 76);
+    }
+    bx += bw + 1.4;
+  }
+  ctx.font = '700 13px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('4 900001 000010', bcX + 78, bcY + 92);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '700 16px "JetBrains Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('5 CARDS / PACK', w - 46, h - 180);
+  ctx.font = '700 13px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('ARCHIVE FACILITY SPEC', w - 46, h - 154);
+
+  // 中央縦ヒートシール背貼りフィン（立体折り返し帯＋ドロップシャドウ）
+  const finW = 46;
+  const finX = w / 2 - finW / 2;
+  const finShadow = ctx.createLinearGradient(finX + finW, 0, finX + finW + 24, 0);
+  finShadow.addColorStop(0, 'rgba(15,23,42,0.42)');
+  finShadow.addColorStop(1, 'rgba(15,23,42,0)');
+  ctx.fillStyle = finShadow;
+  ctx.fillRect(finX + finW, 60, 24, h - 120);
+
+  const finGrad = ctx.createLinearGradient(finX, 0, finX + finW, 0);
+  finGrad.addColorStop(0, '#94a3b8');
+  finGrad.addColorStop(0.28, '#f8fafc');
+  finGrad.addColorStop(0.65, '#cbd5e1');
+  finGrad.addColorStop(1, '#64748b');
+  ctx.fillStyle = finGrad;
+  ctx.fillRect(finX, 60, finW, h - 120);
+
+  ctx.strokeStyle = 'rgba(15,23,42,0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(finX, 60);
+  ctx.lineTo(finX, h - 60);
+  ctx.moveTo(finX + finW, 60);
+  ctx.lineTo(finX + finW, h - 60);
+  ctx.stroke();
+
+  // 斜めアルミ光沢
+  const sheen = ctx.createLinearGradient(0, 0, w, h);
+  sheen.addColorStop(0.24, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.38, 'rgba(255,255,255,0.32)');
+  sheen.addColorStop(0.48, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * アルミ袋特有の斜めシワ・上下クリンプ圧着溝・中央背貼り段差を刻んだ
+ * 接空間 NormalMap & RoughnessMap をプロシージャル生成する。
+ */
+export function createBoosterPackNormalAndRoughness(): {
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
+} {
+  const w = 256;
+  const h = 512;
+  const height = new Float32Array(w * h);
+  const roughData = new Uint8Array(w * h * 4);
+
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    const isCrimp = v < 0.075 || v > 0.925;
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const nx = (u - 0.5) * 2;
+      const ny = (v - 0.5) * 2;
+
+      let z = 0;
+      let rVal = 0.28; // サテンアルミ標準粗さ
+
+      if (isCrimp) {
+        // シャープな縦クリンプ圧着溝
+        const crimp = Math.sin(u * Math.PI * 58);
+        z = 0.15 + crimp * 0.48;
+        rVal = 0.16 + (0.5 - 0.5 * crimp) * 0.08;
+      } else {
+        // ふっくらピロー膨らみ
+        const bodyV = (v - 0.075) / 0.85;
+        const pillow = Math.sin(bodyV * Math.PI) * (1 - 0.62 * nx * nx);
+        // アルミ袋特有の斜めシワ＆放射テンション
+        const w1 = Math.sin((u * 9.5 + v * 15.0) + Math.sin(v * 6.0) * 0.7) * 0.11;
+        const w2 = Math.sin((u * 14.0 - v * 11.0) + Math.cos(u * 5.0) * 0.6) * 0.075;
+        const w3 = Math.sin((nx * nx * 6.0 + ny * ny * 10.0)) * 0.06;
+        // 中央縦の微かな背貼りシーム段差
+        const seam = Math.exp(-Math.pow((u - 0.5) / 0.032, 2)) * 0.18;
+        z = pillow * 0.7 + w1 + w2 + w3 + seam;
+
+        const wrinkleCrevice = Math.max(0, -(w1 + w2) * 3.0);
+        rVal = Math.min(0.52, Math.max(0.18, 0.25 + wrinkleCrevice * 0.18 + (1 - pillow) * 0.06));
+      }
+
+      const idx = y * w + x;
+      height[idx] = z;
+
+      const rv = Math.round(rVal * 255);
+      const pi = idx * 4;
+      roughData[pi] = rv;
+      roughData[pi + 1] = rv;
+      roughData[pi + 2] = rv;
+      roughData[pi + 3] = 255;
+    }
+  }
+
+  // Sobel 勾配から接空間 NormalMap 生成
+  const normData = new Uint8Array(w * h * 4);
+  const strength = 2.6;
+  const sampleH = (xx: number, yy: number) => {
+    const cx = Math.max(0, Math.min(w - 1, xx));
+    const cy = Math.max(0, Math.min(h - 1, yy));
+    return height[cy * w + cx];
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (sampleH(x + 1, y) - sampleH(x - 1, y)) * strength;
+      const dy = (sampleH(x, y + 1) - sampleH(x, y - 1)) * strength;
+      let vx = -dx;
+      let vy = -dy;
+      let vz = 1.0;
+      const invLen = 1 / Math.hypot(vx, vy, vz);
+      vx *= invLen;
+      vy *= invLen;
+      vz *= invLen;
+
+      const pi = (y * w + x) * 4;
+      normData[pi] = Math.round((vx * 0.5 + 0.5) * 255);
+      normData[pi + 1] = Math.round((vy * 0.5 + 0.5) * 255);
+      normData[pi + 2] = Math.round((vz * 0.5 + 0.5) * 255);
+      normData[pi + 3] = 255;
+    }
+  }
+
+  const normalMap = new THREE.DataTexture(normData, w, h, THREE.RGBAFormat);
+  normalMap.wrapS = THREE.ClampToEdgeWrapping;
+  normalMap.wrapT = THREE.ClampToEdgeWrapping;
+  normalMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.DataTexture(roughData, w, h, THREE.RGBAFormat);
+  roughnessMap.wrapS = THREE.ClampToEdgeWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.needsUpdate = true;
+
+  return { normalMap, roughnessMap };
+}
+
 /**
  * 折り重なったアルミブースターパックの集合PBRテクスチャ（Albedo + Bump + Roughness）。
- * 円錐土台の引き伸ばし感を完全に消し、山の奥までびっしりパックが詰まった密度感を軽量1ドローコールで演出。
+ * 表デザイン面60%＋明るい銀アルミ裏面40%（背貼りシール・バーコード付き）をリアル混在させ、
+ * 山の奥までびっしり実物パックが詰まった密度感を演出。
  */
-export function createPackPileTextures(repeatX = 9.5, repeatY = 6.5) {
+export function createPackPileTextures(repeatX = 14.5, repeatY = 9.5) {
   const size = 512;
   const diffCanvas = document.createElement('canvas');
   diffCanvas.width = size;
@@ -426,12 +666,12 @@ export function createPackPileTextures(repeatX = 9.5, repeatY = 6.5) {
   roughCanvas.height = size;
   const rctx = roughCanvas.getContext('2d')!;
 
-  // 深い隙間AOベース（濃紺メタリックで隙間が黒穴にならない）
-  dctx.fillStyle = '#121b2c';
+  // 深い隙間AOベース（濃紺メタリックで隙間が自然な影になる）
+  dctx.fillStyle = '#0e1626';
   dctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = '#141414';
+  bctx.fillStyle = '#0e0e0e';
   bctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = '#c8c8c8';
+  rctx.fillStyle = '#dcdcdc';
   rctx.fillRect(0, 0, size, size);
 
   let seed = 0x9e3779b9;
@@ -447,76 +687,103 @@ export function createPackPileTextures(repeatX = 9.5, repeatY = 6.5) {
     ph: number,
     angle: number,
     shade: number,
-    isAccent: boolean
+    isAccent: boolean,
+    isBack: boolean
   ) => {
-    // トラップラップ用に周囲3x3オフセットも描画してシームレス化
     for (let ox = -1; ox <= 1; ox++) {
       for (let oy = -1; oy <= 1; oy++) {
         const px = cx + ox * size;
         const py = cy + oy * size;
         if (px < -120 || px > size + 120 || py < -120 || py > size + 120) continue;
 
+        const foilH = ph * 0.115;
+
         // 1. Albedo
         dctx.save();
         dctx.translate(px, py);
         dctx.rotate(angle);
-        dctx.fillStyle = 'rgba(0,0,0,0.58)';
+        dctx.fillStyle = 'rgba(0,0,0,0.62)';
         dctx.fillRect(-pw / 2 + 3, -ph / 2 + 5, pw + 2, ph + 2);
 
-        const bodyGrad = dctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2);
-        const b0 = Math.round(32 + shade * 42);
-        const b1 = Math.round(54 + shade * 64);
-        const b2 = Math.round(92 + shade * 88);
-        bodyGrad.addColorStop(0, `rgb(${b0}, ${b1}, ${b2})`);
-        bodyGrad.addColorStop(0.45, `rgb(${Math.min(255, b1 + 40)}, ${Math.min(255, b2 + 44)}, ${Math.min(255, b2 + 72)})`);
-        bodyGrad.addColorStop(1, `rgb(${b0 - 8}, ${b1 - 6}, ${b2 - 12})`);
-        dctx.fillStyle = bodyGrad;
-        dctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+        if (isBack) {
+          // 銀アルミ裏面（背貼りフィン＋バーコード）
+          const sv = Math.round(145 + shade * 78);
+          const backGrad = dctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2);
+          backGrad.addColorStop(0, `rgb(${sv - 18}, ${sv - 12}, ${sv})`);
+          backGrad.addColorStop(0.45, `rgb(${Math.min(255, sv + 32)}, ${Math.min(255, sv + 35)}, ${Math.min(255, sv + 42)})`);
+          backGrad.addColorStop(1, `rgb(${sv - 28}, ${sv - 22}, ${sv - 10})`);
+          dctx.fillStyle = backGrad;
+          dctx.fillRect(-pw / 2, -ph / 2, pw, ph);
 
-        // 上下銀アルミ圧着縁（シャープなクリンプ）
-        const foilH = ph * 0.115;
-        dctx.fillStyle = `rgb(${188 + Math.round(shade * 48)}, ${198 + Math.round(shade * 44)}, ${214 + Math.round(shade * 36)})`;
+          // 中央縦ヒートシールフィン
+          dctx.fillStyle = 'rgba(255,255,255,0.6)';
+          dctx.fillRect(-pw * 0.08, -ph / 2 + foilH, pw * 0.16, ph - foilH * 2);
+          dctx.fillStyle = 'rgba(15,23,42,0.32)';
+          dctx.fillRect(pw * 0.08, -ph / 2 + foilH, pw * 0.05, ph - foilH * 2);
+
+          // 小さなバーコード
+          dctx.fillStyle = 'rgba(255,255,255,0.85)';
+          dctx.fillRect(-pw * 0.38, ph * 0.14, pw * 0.32, ph * 0.16);
+          dctx.fillStyle = 'rgba(15,23,42,0.75)';
+          for (let bx = -pw * 0.35; bx < -pw * 0.09; bx += 3) {
+            dctx.fillRect(bx, ph * 0.16, 1.5, ph * 0.11);
+          }
+        } else {
+          // 濃紺×金/水色の表デザイン面
+          const bodyGrad = dctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2);
+          const b0 = Math.round(28 + shade * 42);
+          const b1 = Math.round(50 + shade * 62);
+          const b2 = Math.round(88 + shade * 88);
+          bodyGrad.addColorStop(0, `rgb(${b0}, ${b1}, ${b2})`);
+          bodyGrad.addColorStop(0.45, `rgb(${Math.min(255, b1 + 38)}, ${Math.min(255, b2 + 42)}, ${Math.min(255, b2 + 70)})`);
+          bodyGrad.addColorStop(1, `rgb(${b0 - 8}, ${b1 - 6}, ${b2 - 12})`);
+          dctx.fillStyle = bodyGrad;
+          dctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+
+          dctx.fillStyle = isAccent ? 'rgba(250, 204, 21, 0.78)' : 'rgba(56, 189, 248, 0.64)';
+          dctx.fillRect(-pw * 0.34, -ph * 0.08, pw * 0.68, ph * 0.12);
+          dctx.fillStyle = 'rgba(248,250,252,0.58)';
+          dctx.fillRect(-pw * 0.28, -ph * 0.24, pw * 0.56, ph * 0.06);
+        }
+
+        // 上下銀アルミ圧着縁（シャープなクリンプ縦筋）
+        dctx.fillStyle = `rgb(${182 + Math.round(shade * 52)}, ${192 + Math.round(shade * 48)}, ${208 + Math.round(shade * 40)})`;
         dctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
         dctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
 
-        // クリンプ縦筋
-        dctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-        for (let sx = -pw / 2 + 3; sx < pw / 2 - 2; sx += 5) {
-          dctx.fillRect(sx, -ph / 2, 1.5, foilH);
-          dctx.fillRect(sx, ph / 2 - foilH, 1.5, foilH);
+        dctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+        for (let sx = -pw / 2 + 3; sx < pw / 2 - 2; sx += 4.5) {
+          dctx.fillRect(sx, -ph / 2, 1.4, foilH);
+          dctx.fillRect(sx, ph / 2 - foilH, 1.4, foilH);
         }
 
-        // パック表面の極細ロゴ帯
-        dctx.fillStyle = isAccent ? 'rgba(250, 204, 21, 0.78)' : 'rgba(56, 189, 248, 0.64)';
-        dctx.fillRect(-pw * 0.34, -ph * 0.08, pw * 0.68, ph * 0.12);
-        dctx.fillStyle = 'rgba(248,250,252,0.58)';
-        dctx.fillRect(-pw * 0.28, -ph * 0.24, pw * 0.56, ph * 0.06);
-
         // 細いアルミ反射ハイライト
-        dctx.strokeStyle = 'rgba(255,255,255,0.52)';
-        dctx.lineWidth = 1.3;
+        dctx.strokeStyle = 'rgba(255,255,255,0.56)';
+        dctx.lineWidth = 1.25;
         dctx.strokeRect(-pw / 2 + 1, -ph / 2 + 1, pw - 2, ph - 2);
         dctx.restore();
 
-        // 2. Bump
+        // 2. Bump（高コントラスト立体感）
         bctx.save();
         bctx.translate(px, py);
         bctx.rotate(angle);
-        const bv = Math.round(88 + shade * 158);
-        const bg = bctx.createRadialGradient(0, 0, pw * 0.1, 0, 0, ph * 0.62);
-        bg.addColorStop(0, `rgb(${Math.min(255, bv + 32)},${Math.min(255, bv + 32)},${Math.min(255, bv + 32)})`);
-        bg.addColorStop(1, `rgb(${Math.max(36, bv - 36)},${Math.max(36, bv - 36)},${Math.max(36, bv - 36)})`);
+        const bv = Math.round(78 + shade * 172);
+        const bg = bctx.createRadialGradient(0, 0, pw * 0.08, 0, 0, ph * 0.62);
+        bg.addColorStop(0, `rgb(${Math.min(255, bv + 38)},${Math.min(255, bv + 38)},${Math.min(255, bv + 38)})`);
+        bg.addColorStop(1, `rgb(${Math.max(24, bv - 46)},${Math.max(24, bv - 46)},${Math.max(24, bv - 46)})`);
         bctx.fillStyle = bg;
         bctx.fillRect(-pw / 2, -ph / 2, pw, ph);
         bctx.restore();
 
-        // 3. Roughness（パック面は光沢、隙間は粗い）
+        // 3. Roughness（裏面アルミ＆圧着縁はより光沢、隙間は粗い）
         rctx.save();
         rctx.translate(px, py);
         rctx.rotate(angle);
-        rctx.fillStyle = `rgb(${50 + Math.round((1 - shade) * 38)},${50 + Math.round((1 - shade) * 38)},${50 + Math.round((1 - shade) * 38)})`;
+        const rBase = isBack ? 42 : 64;
+        const rCol = rBase + Math.round((1 - shade) * 38);
+        rctx.fillStyle = `rgb(${rCol},${rCol},${rCol})`;
         rctx.fillRect(-pw / 2, -ph / 2, pw, ph);
-        rctx.fillStyle = '#202020';
+        rctx.fillStyle = '#1d1d1d';
         rctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
         rctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
         rctx.restore();
@@ -524,14 +791,15 @@ export function createPackPileTextures(repeatX = 9.5, repeatY = 6.5) {
     }
   };
 
-  for (let i = 0; i < 124; i++) {
+  for (let i = 0; i < 128; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
     const pw = 52 + rand() * 22;
     const ph = pw * (1.58 + rand() * 0.12);
     const angle = rand() * Math.PI * 2;
-    const shade = Math.min(1, 0.2 + (i / 124) * 0.8);
-    drawSinglePack(cx, cy, pw, ph, angle, shade, rand() > 0.7);
+    const shade = Math.min(1, 0.18 + (i / 128) * 0.82);
+    const isBack = rand() < 0.4;
+    drawSinglePack(cx, cy, pw, ph, angle, shade, rand() > 0.7, isBack);
   }
 
   const map = configureRepeat(new THREE.CanvasTexture(diffCanvas), repeatX, repeatY);

@@ -45,6 +45,10 @@ export class FacilityEngine {
   private lastSellPulseTime = 0;
   private exploreDragging = false;
   private lastExplorePointer = { x: 0, y: 0 };
+  private rapidHoldActive = false;
+  private rapidToggleActive = false;
+  private spaceHeld = false;
+  private rapidTimer = 0;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -176,14 +180,34 @@ export class FacilityEngine {
     this.cameraCtrl.setVirtualMove(x, y);
   }
 
-  public triggerGrabPack() {
+  public triggerPrimaryAction() {
     soundEngine.unlock();
     const s = useGameStore.getState();
     if (s.screen !== 'playing' || s.activeDrawer !== 'none') return;
     if (s.cameraPreset !== 'work' && s.cameraPreset !== 'omega') {
       s.setCameraPreset('work');
     }
-    this.manualRig.forceStartPackGrab();
+    this.manualRig.triggerPrimaryAction(s.upgrades.includes('quick_sell_all'));
+  }
+
+  public setRapidHold(active: boolean) {
+    this.rapidHoldActive = active;
+    if (active) {
+      soundEngine.unlock();
+      this.rapidTimer = 0.22;
+    }
+  }
+
+  public setRapidToggle(active: boolean) {
+    this.rapidToggleActive = active;
+    if (active) {
+      soundEngine.unlock();
+      this.rapidTimer = 0;
+    }
+  }
+
+  public triggerGrabPack() {
+    this.triggerPrimaryAction();
   }
 
   public triggerSellAll() {
@@ -251,13 +275,20 @@ export class FacilityEngine {
       }
       this.cameraCtrl.onKeyDown(ev.code);
     }
-    if (ev.code === 'Space' && !this.manualRig.isBusy()) {
+    if (ev.code === 'Space') {
       ev.preventDefault();
-      this.triggerGrabPack();
+      if (!ev.repeat) {
+        this.triggerPrimaryAction();
+        this.spaceHeld = true;
+        this.rapidTimer = 0.24;
+      }
     }
   };
 
   private onKeyUp = (ev: KeyboardEvent) => {
+    if (ev.code === 'Space') {
+      this.spaceHeld = false;
+    }
     this.cameraCtrl.onKeyUp(ev.code);
   };
 
@@ -324,8 +355,11 @@ export class FacilityEngine {
       ambientEnabled: s.settings.ambientEnabled,
     });
 
-    // OMEGA 緊急停止検知 → 自動的に黄金の1パックを手元へ
+    // OMEGA 緊急停止検知 → 自動的に黄金の1パックを手元へ＆連打安全停止
     if (s.omegaPending && !this.lastOmegaPending) {
+      this.rapidHoldActive = false;
+      this.rapidToggleActive = false;
+      this.spaceHeld = false;
       soundEngine.playOmegaAlert();
       this.manualRig.triggerOmegaClimaxPack();
     } else if (
@@ -336,7 +370,39 @@ export class FacilityEngine {
       // ニューゲーム等でリセットされたら3Dの黄金パックも確実に片付ける
       this.manualRig.resetToIdle();
     }
+    if (s.cleared) {
+      this.rapidHoldActive = false;
+      this.rapidToggleActive = false;
+      this.spaceHeld = false;
+    }
     this.lastOmegaPending = s.omegaPending;
+
+    // 長押し／連続開封トグル駆動（「クイック一括売却スイッチ」解放後のみ）
+    const remainingForRapid = Math.max(0, TOTAL_PACKS - s.openedPacks);
+    const wantRapid =
+      (this.rapidHoldActive || this.rapidToggleActive || this.spaceHeld) &&
+      s.screen === 'playing' &&
+      s.activeDrawer === 'none' &&
+      !s.cleared &&
+      !s.omegaPending &&
+      s.cameraPreset === 'work' &&
+      s.upgrades.includes('quick_sell_all') &&
+      remainingForRapid > 0;
+    if (wantRapid) {
+      this.rapidTimer -= dt;
+      if (this.rapidTimer <= 0) {
+        const advanced = this.manualRig.advanceRapidStep(true);
+        if (!advanced) {
+          this.rapidHoldActive = false;
+          this.rapidToggleActive = false;
+          this.spaceHeld = false;
+        } else {
+          const nextMode = this.manualRig.getMode();
+          this.rapidTimer =
+            nextMode === 'holding' ? 0.14 : nextMode === 'revealed' ? 0.24 : 0.1;
+        }
+      }
+    }
 
     // 売却パルス同期
     if (s.lastSellPulse && s.lastSellPulse.time !== this.lastSellPulseTime) {

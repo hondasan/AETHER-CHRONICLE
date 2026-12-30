@@ -47,8 +47,9 @@ export function App() {
       {screen === 'playing' && (
         <>
           <GameHUD
-            onGrabPack={() => engineRef.current?.triggerGrabPack()}
-            onSellAll={() => engineRef.current?.triggerSellAll()}
+            onPrimaryAction={() => engineRef.current?.triggerPrimaryAction()}
+            onRapidHoldChange={(active) => engineRef.current?.setRapidHold(active)}
+            onRapidToggleChange={(active) => engineRef.current?.setRapidToggle(active)}
           />
           <ToastFeed />
           {cameraPreset === 'explore' && (
