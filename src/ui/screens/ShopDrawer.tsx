@@ -29,26 +29,26 @@ export function ShopDrawer() {
         className="absolute inset-0"
         onClick={() => setActiveDrawer('none')}
       />
-      <div className="relative z-10 w-full sm:w-[430px] max-h-[82vh] sm:max-h-full bg-[#f7f7f5] border-t-2 sm:border-t-0 sm:border-l-2 border-[#111315] flex flex-col shadow-2xl">
+      <div className="relative z-10 w-full sm:w-[430px] max-h-[84vh] sm:max-h-full arch-surface rounded-t-2xl sm:rounded-t-none sm:rounded-l-2xl flex flex-col overflow-hidden">
         {/* ヘッダー */}
-        <div className="bg-[#111315] text-white px-4 py-3 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-4 py-3.5 flex items-center justify-between border-b border-white/10">
           <div>
-            <div className="text-[10px] font-mono-tech text-yellow-400 tracking-widest">
+            <div className="text-[9px] font-mono-tech text-amber-300/90 tracking-[0.2em]">
               FACILITY PROCUREMENT
             </div>
-            <h2 className="text-base font-black tracking-wide">設備・アルバイト・強化</h2>
+            <h2 className="text-base font-bold tracking-wide">設備・アルバイト・強化</h2>
           </div>
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <div className="text-[10px] font-mono-tech text-neutral-400">FUNDS</div>
-              <div className="text-sm font-mono-tech font-bold text-yellow-400">
+              <div className="text-[9px] font-mono-tech text-slate-400">FUNDS</div>
+              <div className="text-sm font-mono-tech font-bold text-amber-300">
                 {formatYen(money)}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setActiveDrawer('none')}
-              className="p-1.5 bg-white/10 hover:bg-white/20 rounded cursor-pointer"
+              className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg cursor-pointer transition"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
@@ -57,47 +57,47 @@ export function ShopDrawer() {
         </div>
 
         {/* タブ */}
-        <div className="flex border-b-2 border-[#111315] bg-white">
+        <div className="flex border-b border-slate-900/10 bg-white/75 p-1 gap-1">
           <button
             type="button"
             onClick={() => setTab('machines')}
-            className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
               tab === 'machines'
-                ? 'bg-yellow-400 text-[#111315]'
-                : 'text-neutral-600 hover:bg-neutral-100'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Wrench className="w-4 h-4" />
+            <Wrench className="w-3.5 h-3.5" />
             自動化設備・バイト ({MACHINES.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('upgrades')}
-            className={`flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
               tab === 'upgrades'
-                ? 'bg-yellow-400 text-[#111315]'
-                : 'text-neutral-600 hover:bg-neutral-100'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <ArrowUpCircle className="w-4 h-4" />
+            <ArrowUpCircle className="w-3.5 h-3.5" />
             アップグレード ({upgrades.length}/{UPGRADES.length})
           </button>
         </div>
 
         {/* 数量切替（設備タブ） */}
         {tab === 'machines' && (
-          <div className="px-3 py-2 bg-neutral-100 border-b border-neutral-300 flex items-center justify-between">
-            <span className="text-[11px] font-bold text-neutral-600">購入数量</span>
-            <div className="flex gap-1">
+          <div className="px-3.5 py-2 bg-slate-50/90 border-b border-slate-900/10 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-slate-600">購入数量</span>
+            <div className="flex gap-1 bg-slate-900/[0.06] p-0.5 rounded-lg">
               {([1, 10] as const).map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => setQty(n)}
-                  className={`px-3 py-1 text-xs font-mono-tech font-bold border cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs font-mono-tech font-bold cursor-pointer transition ${
                     qty === n
-                      ? 'bg-[#111315] text-yellow-400 border-[#111315]'
-                      : 'bg-white text-neutral-700 border-neutral-300'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   ×{n}
@@ -119,16 +119,16 @@ export function ShopDrawer() {
               return (
                 <div
                   key={m.id}
-                  className={`p-3 border-2 transition ${
+                  className={`p-3 rounded-xl transition ${
                     affordable
-                      ? 'bg-white border-[#111315] shadow-[3px_3px_0px_#111315]'
-                      : 'bg-neutral-100 border-neutral-300 opacity-85'
+                      ? 'arch-card border-slate-900/15'
+                      : 'bg-slate-100/80 border border-slate-900/8 opacity-80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 text-[9px] font-mono-tech font-bold bg-[#111315] text-yellow-400">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono-tech font-bold bg-slate-900 text-amber-300">
                           T{m.tier}
                         </span>
                         <span className="font-black text-sm text-[#111315] truncate">
@@ -164,10 +164,10 @@ export function ShopDrawer() {
                           soundEngine.playPurchase();
                         }
                       }}
-                      className={`px-3.5 py-2 text-xs font-mono-tech font-black border-2 transition ${
+                      className={`px-3.5 py-2 rounded-lg text-xs font-mono-tech font-bold transition ${
                         affordable
-                          ? 'bg-yellow-400 hover:bg-yellow-300 text-[#111315] border-[#111315] cursor-pointer active:translate-y-0.5'
-                          : 'bg-neutral-200 text-neutral-500 border-neutral-300 cursor-not-allowed'
+                          ? 'arch-btn-primary hover:brightness-105 cursor-pointer active:scale-[0.98]'
+                          : 'bg-slate-200/80 text-slate-500 border border-slate-300/80 cursor-not-allowed'
                       }`}
                     >
                       購入 {formatYen(cost)}
@@ -188,12 +188,12 @@ export function ShopDrawer() {
               return (
                 <div
                   key={u.id}
-                  className={`p-3 border-2 transition ${
+                  className={`p-3 rounded-xl transition ${
                     owned
-                      ? 'bg-emerald-50 border-emerald-600'
+                      ? 'bg-emerald-50/90 border border-emerald-400/50'
                       : affordable
-                        ? 'bg-white border-[#111315] shadow-[3px_3px_0px_#111315]'
-                        : 'bg-neutral-100 border-neutral-300 opacity-75'
+                        ? 'arch-card border-slate-900/15'
+                        : 'bg-slate-100/80 border border-slate-900/8 opacity-75'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -228,10 +228,10 @@ export function ShopDrawer() {
                             soundEngine.playPurchase();
                           }
                         }}
-                        className={`px-3.5 py-1.5 text-xs font-mono-tech font-black border-2 transition ${
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-mono-tech font-bold transition ${
                           affordable
-                            ? 'bg-[#111315] hover:bg-neutral-800 text-yellow-400 border-[#111315] cursor-pointer'
-                            : 'bg-neutral-200 text-neutral-500 border-neutral-300 cursor-not-allowed'
+                            ? 'arch-btn-dark hover:brightness-110 text-amber-300 cursor-pointer'
+                            : 'bg-slate-200/80 text-slate-500 border border-slate-300/80 cursor-not-allowed'
                         }`}
                       >
                         導入 {formatYen(u.cost)}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardById } from '../data/cardCatalog';
 import { getTotalPacksPerSecond } from '../game/economy';
@@ -26,6 +27,7 @@ export class FacilityEngine {
   private cameraCtrl: CameraController;
   private room: UndergroundRoom;
   private mountain: PackMountain;
+  private envRT: THREE.WebGLRenderTarget | null = null;
   private sellBox: SellBox;
   private showcase: ShowcaseWall;
   private automation: AutomationProps;
@@ -69,6 +71,15 @@ export class FacilityEngine {
     this.scene.background = new THREE.Color(0xebebea);
     this.scene.fog = new THREE.Fog(0xebebea, 13.5, 25);
 
+    // 軽量 PMREM 環境反射（起動時1回だけ焼き込んで即座に一時オブジェクト破棄）
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRT = pmrem.fromScene(roomEnv, 0.04);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.62;
+    roomEnv.dispose();
+    pmrem.dispose();
+
     this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 45);
     this.cameraCtrl = new CameraController(this.camera);
     this.cameraCtrl.setAspect(w / h);
@@ -98,7 +109,10 @@ export class FacilityEngine {
       this.mountain.omegaPackTexture,
       () => this.sellBox.slotWorldTarget,
       {
-        onPackGrabbed: () => soundEngine.playPackGrab(),
+        onPackGrabbed: () => {
+          soundEngine.playPackGrab();
+          this.mountain.triggerGrabDisturbance();
+        },
         onPackRipped: (cards) => {
           const hasOmega = cards.some((c) => getCardById(c.cardId).rarity === 'OMEGA');
           soundEngine.playPackRip(hasOmega ? 1.45 : 1.0);
@@ -338,6 +352,7 @@ export class FacilityEngine {
     this.room.update(this.elapsed);
 
     this.mountain.setRemainingPacks(remaining);
+    this.mountain.update(dt, rate);
     this.mountain.setOmegaHighlight(s.omegaPending || remaining < 5000, this.elapsed);
 
     this.sellBox.updateDisplay(s.totalEarnedMoney);
@@ -375,6 +390,7 @@ export class FacilityEngine {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('resize', this.onResize);
     disposeAllCardTextures();
+    this.envRT?.dispose();
     this.renderer.dispose();
     if (dom.parentElement === this.container) {
       this.container.removeChild(dom);

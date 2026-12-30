@@ -185,3 +185,77 @@ body,
 .pt-safe {
   padding-top: max(0.5rem, env(safe-area-inset-top));
 }
+
+/* =========================================================================
+ * クリーン建築 × 精密計器 リアルUI トークン
+ * ========================================================================= */
+.arch-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(244, 246, 249, 0.86) 100%);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 12px 32px -12px rgba(15, 23, 42, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.arch-glass-dark {
+  background: linear-gradient(180deg, rgba(24, 28, 35, 0.86) 0%, rgba(15, 18, 24, 0.9) 100%);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 36px -14px rgba(0, 0, 0, 0.48),
+    0 2px 8px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.arch-surface {
+  background: linear-gradient(180deg, #fafaf9 0%, #f1f2f4 100%);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 24px 64px -20px rgba(15, 23, 42, 0.32),
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.arch-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 4px 14px -6px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.arch-btn-primary {
+  background: linear-gradient(180deg, #f5d142 0%, #eab308 100%);
+  color: #111827;
+  border: 1px solid rgba(180, 128, 0, 0.35);
+  box-shadow:
+    0 8px 20px -8px rgba(202, 138, 4, 0.45),
+    0 1px 2px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.arch-btn-dark {
+  background: linear-gradient(180deg, #1f242e 0%, #11141a 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 8px 22px -10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.arch-btn-light {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.9) 100%);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 4px 12px -6px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.led-dot {
+  box-shadow: 0 0 8px currentColor;
+}

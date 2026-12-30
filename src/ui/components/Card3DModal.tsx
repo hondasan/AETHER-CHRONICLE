@@ -110,7 +110,7 @@ export function Card3DModal() {
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={() => openCardModal(null)} />
 
-      <div className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row items-center gap-5 md:gap-7 bg-[#0f131a]/96 border-2 border-neutral-600 p-4 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto facility-scroll">
+      <div className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row items-center gap-5 md:gap-7 arch-glass-dark rounded-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto facility-scroll">
         <button
           type="button"
           onClick={() => openCardModal(null)}

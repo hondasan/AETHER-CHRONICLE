@@ -404,3 +404,152 @@ export function createBoosterPackTexture(isOmega = false): THREE.CanvasTexture {
   tex.anisotropy = 4;
   return tex;
 }
+
+/**
+ * 折り重なったアルミブースターパックの集合PBRテクスチャ（Albedo + Bump + Roughness）。
+ * 円錐土台の引き伸ばし感を完全に消し、山の奥までびっしりパックが詰まった密度感を軽量1ドローコールで演出。
+ */
+export function createPackPileTextures(repeatX = 4.2, repeatY = 3.0) {
+  const size = 512;
+  const diffCanvas = document.createElement('canvas');
+  diffCanvas.width = size;
+  diffCanvas.height = size;
+  const dctx = diffCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rctx = roughCanvas.getContext('2d')!;
+
+  // 深い隙間AOベース
+  dctx.fillStyle = '#090e18';
+  dctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#141414';
+  bctx.fillRect(0, 0, size, size);
+  rctx.fillStyle = '#d8d8d8';
+  rctx.fillRect(0, 0, size, size);
+
+  let seed = 0x9e3779b9;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const drawSinglePack = (
+    cx: number,
+    cy: number,
+    pw: number,
+    ph: number,
+    angle: number,
+    shade: number,
+    isAccent: boolean
+  ) => {
+    // トラップラップ用に周囲3x3オフセットも描画してシームレス化
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const px = cx + ox * size;
+        const py = cy + oy * size;
+        if (px < -140 || px > size + 140 || py < -140 || py > size + 140) continue;
+
+        // 1. Albedo
+        dctx.save();
+        dctx.translate(px, py);
+        dctx.rotate(angle);
+        dctx.fillStyle = 'rgba(0,0,0,0.52)';
+        dctx.fillRect(-pw / 2 + 4, -ph / 2 + 6, pw + 2, ph + 2);
+
+        const bodyGrad = dctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2);
+        const b0 = Math.round(28 + shade * 38);
+        const b1 = Math.round(48 + shade * 60);
+        const b2 = Math.round(82 + shade * 82);
+        bodyGrad.addColorStop(0, `rgb(${b0}, ${b1}, ${b2})`);
+        bodyGrad.addColorStop(0.45, `rgb(${Math.min(255, b1 + 36)}, ${Math.min(255, b2 + 40)}, ${Math.min(255, b2 + 68)})`);
+        bodyGrad.addColorStop(1, `rgb(${b0 - 8}, ${b1 - 6}, ${b2 - 12})`);
+        dctx.fillStyle = bodyGrad;
+        dctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+
+        // 上下銀アルミ圧着縁（クリンプ）
+        const foilH = ph * 0.11;
+        dctx.fillStyle = `rgb(${180 + Math.round(shade * 48)}, ${190 + Math.round(shade * 45)}, ${206 + Math.round(shade * 38)})`;
+        dctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
+        dctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
+
+        // パック表面の極細ロゴ帯
+        dctx.fillStyle = isAccent ? 'rgba(250, 204, 21, 0.72)' : 'rgba(56, 189, 248, 0.58)';
+        dctx.fillRect(-pw * 0.34, -ph * 0.08, pw * 0.68, ph * 0.12);
+        dctx.fillStyle = 'rgba(248,250,252,0.52)';
+        dctx.fillRect(-pw * 0.28, -ph * 0.24, pw * 0.56, ph * 0.06);
+
+        // 細いアルミ反射ハイライト
+        dctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        dctx.lineWidth = 1.4;
+        dctx.strokeRect(-pw / 2 + 1, -ph / 2 + 1, pw - 2, ph - 2);
+        dctx.restore();
+
+        // 2. Bump
+        bctx.save();
+        bctx.translate(px, py);
+        bctx.rotate(angle);
+        const bv = Math.round(90 + shade * 155);
+        const bg = bctx.createRadialGradient(0, 0, pw * 0.1, 0, 0, ph * 0.62);
+        bg.addColorStop(0, `rgb(${Math.min(255, bv + 28)},${Math.min(255, bv + 28)},${Math.min(255, bv + 28)})`);
+        bg.addColorStop(1, `rgb(${Math.max(40, bv - 32)},${Math.max(40, bv - 32)},${Math.max(40, bv - 32)})`);
+        bctx.fillStyle = bg;
+        bctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+        bctx.restore();
+
+        // 3. Roughness（パック面は光沢、隙間は粗い）
+        rctx.save();
+        rctx.translate(px, py);
+        rctx.rotate(angle);
+        rctx.fillStyle = `rgb(${55 + Math.round((1 - shade) * 38)},${55 + Math.round((1 - shade) * 38)},${55 + Math.round((1 - shade) * 38)})`;
+        rctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+        rctx.fillStyle = '#242424';
+        rctx.fillRect(-pw / 2, -ph / 2, pw, foilH);
+        rctx.fillRect(-pw / 2, ph / 2 - foilH, pw, foilH);
+        rctx.restore();
+      }
+    }
+  };
+
+  for (let i = 0; i < 84; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const pw = 66 + rand() * 26;
+    const ph = pw * (1.58 + rand() * 0.12);
+    const angle = rand() * Math.PI * 2;
+    const shade = Math.min(1, 0.18 + (i / 84) * 0.82);
+    drawSinglePack(cx, cy, pw, ph, angle, shade, rand() > 0.72);
+  }
+
+  const map = configureRepeat(new THREE.CanvasTexture(diffCanvas), repeatX, repeatY);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = configureRepeat(new THREE.CanvasTexture(bumpCanvas), repeatX, repeatY);
+  const roughnessMap = configureRepeat(new THREE.CanvasTexture(roughCanvas), repeatX, repeatY);
+
+  return { map, bumpMap, roughnessMap };
+}
+
+/** 山の裾野に敷く軽量ベイク接地AO影テクスチャ */
+export function createContactShadowTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.49);
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.46)');
+  grad.addColorStop(0.56, 'rgba(15, 23, 42, 0.24)');
+  grad.addColorStop(0.84, 'rgba(15, 23, 42, 0.06)');
+  grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

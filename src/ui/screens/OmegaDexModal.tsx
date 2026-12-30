@@ -24,11 +24,11 @@ export function OmegaDexModal() {
     <div className="fixed inset-0 z-[55] flex items-center justify-center p-2 sm:p-5 bg-black/78 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={() => setShowOmegaDex(false)} />
 
-      <div className="relative z-10 w-full max-w-5xl max-h-[92vh] bg-[#0a0e17] text-white border-2 border-yellow-400 shadow-[0_0_60px_rgba(250,204,21,0.22)] flex flex-col overflow-hidden">
-        <div className="h-2 hazard-stripe w-full shrink-0" />
+      <div className="relative z-10 w-full max-w-5xl max-h-[92vh] arch-glass-dark rounded-2xl text-white border border-amber-300/35 shadow-2xl flex flex-col overflow-hidden">
+        <div className="h-[3px] w-full bg-gradient-to-r from-amber-500/80 via-yellow-200/90 to-sky-400/70 shrink-0" />
 
         {/* ヘッダー */}
-        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#111827] via-[#1e1b4b] to-[#111827] border-b border-yellow-400/40 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-slate-900/90 via-indigo-950/75 to-slate-900/90 border-b border-white/10 flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[10px] font-mono-tech font-bold text-yellow-300 tracking-[0.2em]">
               <Crown className="w-3.5 h-3.5" />

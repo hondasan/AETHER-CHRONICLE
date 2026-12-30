@@ -112,25 +112,25 @@ export function CollectionModal() {
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-5 bg-black/55 backdrop-blur-[2px]">
-      <div className="relative w-full max-w-6xl h-[92vh] bg-[#f7f7f5] border-2 border-[#111315] shadow-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-6xl h-[92vh] arch-surface rounded-2xl flex flex-col overflow-hidden">
         {/* ヘッダー */}
-        <div className="bg-[#111315] text-white px-4 py-3 flex items-center justify-between gap-3">
+        <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-4 py-3.5 flex items-center justify-between gap-3 border-b border-white/10">
           <div>
-            <div className="text-[10px] font-mono-tech text-yellow-400 tracking-widest">
+            <div className="text-[9px] font-mono-tech text-amber-300/90 tracking-[0.2em]">
               AETHER CHRONICLE // ARCHIVE DEX (100,000 VARIATIONS)
             </div>
             <div className="flex items-baseline gap-2.5 sm:gap-3 flex-wrap">
-              <h2 className="text-base sm:text-lg font-black">カード図鑑</h2>
-              <span className="text-xs font-mono-tech text-emerald-300 font-bold">
+              <h2 className="text-base sm:text-lg font-bold">カード図鑑</h2>
+              <span className="text-xs font-mono-tech text-emerald-300 font-semibold">
                 {discovered.length.toLocaleString()} / {TOTAL_CARDS.toLocaleString()} 種
               </span>
-              <span className="text-xs font-mono-tech text-sky-300 font-bold">
+              <span className="text-xs font-mono-tech text-sky-300 font-semibold">
                 加工 {totalVariationsCount.toLocaleString()} / {TOTAL_FINISH_VARIATIONS.toLocaleString()}
               </span>
               <span className="text-xs font-mono-tech text-rose-300">
                 ERR {errorCardsCount}
               </span>
-              <span className="text-[11px] font-mono-tech text-yellow-300 hidden sm:inline">
+              <span className="text-[11px] font-mono-tech text-amber-200 hidden sm:inline">
                 ボーナス +{dexBonusPct}%
               </span>
             </div>
@@ -138,7 +138,7 @@ export function CollectionModal() {
           <button
             type="button"
             onClick={() => setActiveDrawer('none')}
-            className="p-1.5 bg-white/10 hover:bg-white/20 rounded cursor-pointer shrink-0"
+            className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg cursor-pointer shrink-0 transition"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
@@ -146,17 +146,17 @@ export function CollectionModal() {
         </div>
 
         {/* 10章タブバー */}
-            <div className="px-2.5 py-2 bg-neutral-100 border-b border-neutral-300 flex items-center gap-1.5 overflow-x-auto facility-scroll shrink-0">
+            <div className="px-3 py-2 bg-slate-50/90 border-b border-slate-900/10 flex items-center gap-1.5 overflow-x-auto facility-scroll shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setChapterFilter(0);
                   setPage(0);
                 }}
-                className={`shrink-0 px-2.5 py-1 text-[10px] font-mono-tech font-bold border cursor-pointer transition ${
+                className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-mono-tech font-bold border cursor-pointer transition ${
                   chapterFilter === 0
-                    ? 'bg-[#111315] text-yellow-400 border-[#111315]'
-                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111315]'
+                    ? 'bg-slate-900 text-amber-300 border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
                 }`}
               >
                 全章 ({discovered.length.toLocaleString()})
@@ -172,10 +172,10 @@ export function CollectionModal() {
                       setChapterFilter(ch.chapter);
                       setPage(0);
                     }}
-                    className={`shrink-0 px-2 py-1 text-[10px] font-bold border cursor-pointer transition flex items-center gap-1 ${
+                    className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer transition flex items-center gap-1 ${
                       active
-                        ? 'bg-yellow-400 text-[#111315] border-[#111315]'
-                        : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111315]'
+                        ? 'arch-btn-primary'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
                     }`}
                     title={`${ch.nameJa} (${ch.eraRange})`}
                   >
@@ -188,10 +188,10 @@ export function CollectionModal() {
             </div>
 
             {/* フィルタ & ソートバー */}
-            <div className="p-2.5 bg-white border-b-2 border-[#111315] shrink-0">
+            <div className="p-2.5 bg-white/85 border-b border-slate-900/10 shrink-0">
               <div className="flex flex-wrap gap-1.5 items-center">
                 <div className="relative flex-1 min-w-[140px]">
-                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={query}
@@ -200,7 +200,7 @@ export function CollectionModal() {
                       setPage(0);
                     }}
                     placeholder="名前・星暦・S01-0001 で検索..."
-                    className="w-full pl-8 pr-2 py-1.5 text-xs bg-neutral-100 border border-neutral-300 focus:border-[#111315] focus:outline-none"
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-slate-100/90 border border-slate-200 focus:border-slate-500 focus:bg-white focus:outline-none transition"
                   />
                 </div>
 
@@ -210,7 +210,7 @@ export function CollectionModal() {
                     setRarityFilter(e.target.value as Rarity | 'ALL');
                     setPage(0);
                   }}
-                  className="px-2 py-1.5 text-[11px] font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100/90 border border-slate-200 cursor-pointer"
                 >
                   <option value="ALL">全レア (9)</option>
                   {RARITY_ORDER.map((r) => (
@@ -226,7 +226,7 @@ export function CollectionModal() {
                     setAttrFilter(e.target.value as Attribute | 'ALL');
                     setPage(0);
                   }}
-                  className="px-2 py-1.5 text-[11px] font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100/90 border border-slate-200 cursor-pointer"
                 >
                   <option value="ALL">全属性</option>
                   {(Object.keys(ATTRIBUTE_META) as Attribute[]).map((a) => (

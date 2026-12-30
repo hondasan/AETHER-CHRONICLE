@@ -89,8 +89,8 @@ export function EndingScreen() {
         </div>
 
         {/* クリア証明書 & 続ける/終了する選択 */}
-        <div className="flex-1 w-full bg-white text-[#111315] border-2 border-yellow-400 shadow-[0_0_50px_rgba(250,204,21,0.28)] overflow-hidden">
-          <div className="h-2.5 hazard-stripe w-full" />
+        <div className="flex-1 w-full arch-surface rounded-2xl text-slate-900 overflow-hidden">
+          <div className="h-[3px] w-full bg-gradient-to-r from-amber-500 via-yellow-300 to-sky-400" />
           <div className="p-5 sm:p-7">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 text-xs font-mono-tech font-bold text-amber-600 tracking-widest">
@@ -124,38 +124,38 @@ export function EndingScreen() {
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-2 text-xs font-mono-tech">
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300">
-                <div className="text-neutral-500 text-[10px]">PLAY TIME</div>
-                <div className="text-base font-black mt-0.5">{formatDuration(clearStats.playTimeSeconds)}</div>
+              <div className="p-2.5 rounded-xl arch-card">
+                <div className="text-slate-500 text-[10px]">PLAY TIME</div>
+                <div className="text-base font-bold mt-0.5">{formatDuration(clearStats.playTimeSeconds)}</div>
               </div>
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300">
-                <div className="text-neutral-500 text-[10px]">OMEGA PACK NO.</div>
-                <div className="text-base font-black mt-0.5 text-amber-600">
+              <div className="p-2.5 rounded-xl arch-card">
+                <div className="text-slate-500 text-[10px]">OMEGA PACK NO.</div>
+                <div className="text-base font-bold mt-0.5 text-amber-600">
                   #{formatNumber(clearStats.omegaPackIndex)}
                 </div>
               </div>
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300">
-                <div className="text-neutral-500 text-[10px]">TOTAL OPENED</div>
-                <div className="text-sm font-black mt-0.5">{formatNumber(clearStats.totalOpenedPacks)}</div>
+              <div className="p-2.5 rounded-xl arch-card">
+                <div className="text-slate-500 text-[10px]">TOTAL OPENED</div>
+                <div className="text-sm font-bold mt-0.5">{formatNumber(clearStats.totalOpenedPacks)}</div>
               </div>
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300 min-w-0">
-                <div className="text-neutral-500 text-[10px]">TOTAL BUYBACK</div>
-                <div className="text-sm font-black mt-0.5 truncate" title={formatYen(clearStats.totalEarnedMoney)}>
+              <div className="p-2.5 rounded-xl arch-card min-w-0">
+                <div className="text-slate-500 text-[10px]">TOTAL BUYBACK</div>
+                <div className="text-sm font-bold mt-0.5 truncate" title={formatYen(clearStats.totalEarnedMoney)}>
                   {formatYen(clearStats.totalEarnedMoney)}
                 </div>
               </div>
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300">
-                <div className="text-neutral-500 text-[10px]">VARIATIONS</div>
-                <div className="text-sm font-black mt-0.5">
+              <div className="p-2.5 rounded-xl arch-card">
+                <div className="text-slate-500 text-[10px]">VARIATIONS</div>
+                <div className="text-sm font-bold mt-0.5">
                   {clearStats.variationsCount.toLocaleString()} / {TOTAL_FINISH_VARIATIONS.toLocaleString()}
                 </div>
               </div>
-              <div className="p-2.5 bg-neutral-100 border border-neutral-300">
-                <div className="text-neutral-500 text-[10px] flex items-center gap-1">
+              <div className="p-2.5 rounded-xl arch-card">
+                <div className="text-slate-500 text-[10px] flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-rose-500" />
                   ERROR / DEX
                 </div>
-                <div className="text-sm font-black mt-0.5">
+                <div className="text-sm font-bold mt-0.5">
                   {clearStats.errorCardsFound} / {clearStats.discoveredCount.toLocaleString()}
                 </div>
               </div>

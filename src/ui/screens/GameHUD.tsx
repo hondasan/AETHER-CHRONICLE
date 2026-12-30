@@ -109,42 +109,53 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
 
   return (
     <>
-      {/* 上部ステータスバー */}
+      {/* 上部精密計器ステータスバー */}
       <div className="fixed top-0 left-0 right-0 z-20 pt-safe px-2 sm:px-4 pointer-events-none">
         <div className="max-w-6xl mx-auto flex items-stretch justify-between gap-2">
           {/* 所持金 & 速度 */}
-          <div className="pointer-events-auto bg-[#111315]/92 text-white border-2 border-[#111315] px-2.5 sm:px-3.5 py-1.5 backdrop-blur-sm shadow flex items-center gap-3 sm:gap-5">
+          <div className="pointer-events-auto arch-glass-dark rounded-xl text-white px-3 sm:px-4 py-2 flex items-center gap-3 sm:gap-5">
             <div>
-              <div className="text-[9px] font-mono-tech text-yellow-400 tracking-wider leading-none">
-                所持金 / FUNDS
+              <div className="flex items-center gap-1.5 text-[9px] font-mono-tech text-slate-400 tracking-wider leading-none">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 text-amber-400 led-dot" />
+                FUNDS
               </div>
-              <div className="text-sm sm:text-lg font-black text-white leading-tight mt-0.5 whitespace-nowrap">
+              <div className="text-sm sm:text-lg font-bold text-white leading-tight mt-0.5 whitespace-nowrap font-mono-tech">
                 {formatYenCompact(money)}
               </div>
             </div>
-            <div className="h-6 w-px bg-white/20 hidden sm:block" />
+            <div className="h-7 w-px bg-white/12 hidden sm:block" />
             <div className="hidden sm:block">
-              <div className="text-[9px] font-mono-tech text-sky-300 tracking-wider leading-none">
+              <div className="flex items-center gap-1.5 text-[9px] font-mono-tech text-slate-400 tracking-wider leading-none">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    rate > 0 ? 'bg-emerald-400 text-emerald-400 led-dot' : 'bg-slate-600'
+                  }`}
+                />
                 AUTO RATE
               </div>
-              <div className="text-sm font-mono-tech font-bold text-sky-200 leading-tight mt-0.5">
+              <div className="text-sm font-mono-tech font-semibold text-sky-300 leading-tight mt-0.5">
                 {formatRate(rate)} /s
               </div>
             </div>
           </div>
 
           {/* 残パック数 */}
-          <div className="pointer-events-auto bg-white/92 text-[#111315] border-2 border-[#111315] px-2.5 sm:px-4 py-1.5 backdrop-blur-sm shadow flex flex-col justify-center min-w-[125px] sm:min-w-[230px]">
-            <div className="flex items-center justify-between gap-2 text-[9px] font-mono-tech font-bold text-neutral-600 leading-none">
+          <div className="pointer-events-auto arch-glass rounded-xl text-slate-900 px-3 sm:px-4 py-2 flex flex-col justify-center min-w-[132px] sm:min-w-[250px]">
+            <div className="flex items-center justify-between gap-2 text-[9px] font-mono-tech font-semibold text-slate-500 leading-none">
               <span>REMAINING</span>
-              <span>{((openedPacks / TOTAL_PACKS) * 100).toFixed(2)}%</span>
+              <span className="text-slate-700">{((openedPacks / TOTAL_PACKS) * 100).toFixed(2)}%</span>
             </div>
-            <div className="text-sm sm:text-lg font-mono-tech font-black leading-tight mt-0.5">
-              {formatNumber(remaining)}
+            <div className="flex items-baseline justify-between gap-2 mt-0.5">
+              <span className="text-sm sm:text-lg font-mono-tech font-bold leading-tight text-slate-900">
+                {formatNumber(remaining)}
+              </span>
+              <span className="hidden sm:inline text-[9px] font-mono-tech text-slate-500">
+                開封 {formatNumber(openedPacks)}
+              </span>
             </div>
-            <div className="h-1.5 bg-neutral-200 mt-1 overflow-hidden">
+            <div className="h-1 rounded-full bg-slate-900/10 mt-1.5 overflow-hidden">
               <div
-                className="h-full bg-yellow-400 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-sky-500 transition-all duration-300"
                 style={{ width: `${Math.min(100, (openedPacks / TOTAL_PACKS) * 100)}%` }}
               />
             </div>
@@ -158,22 +169,23 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               soundEngine.playClick();
               setActiveDrawer(activeDrawer === 'collection' ? 'none' : 'collection');
             }}
-            className="pointer-events-auto bg-[#111315]/92 hover:bg-neutral-800 text-white border-2 border-[#111315] px-2.5 sm:px-3.5 py-1.5 backdrop-blur-sm shadow text-right cursor-pointer"
+            className="pointer-events-auto arch-glass-dark hover:brightness-110 rounded-xl text-white px-3 sm:px-4 py-2 text-right cursor-pointer transition"
           >
-            <div className="text-[9px] font-mono-tech text-emerald-300 tracking-wider leading-none">
-              DEX
+            <div className="text-[9px] font-mono-tech text-emerald-300/90 tracking-wider leading-none">
+              ARCHIVE DEX
             </div>
             <div className="text-sm sm:text-lg font-mono-tech font-bold leading-tight mt-0.5">
               {discoveredCount.toLocaleString()}
-              <span className="text-[10px] text-neutral-400">/10000</span>
+              <span className="text-[10px] text-slate-400 font-normal">/10,000</span>
             </div>
           </button>
         </div>
 
         {/* OMEGA 緊急停止バナー */}
         {omegaPending && (
-          <div className="max-w-xl mx-auto mt-2 hazard-stripe-animated p-1 border-2 border-[#111315] shadow-xl pointer-events-auto">
-            <div className="bg-[#111315] text-yellow-300 px-3 py-1.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-black">
+          <div className="max-w-xl mx-auto mt-2.5 rounded-xl overflow-hidden arch-glass-dark border border-amber-400/60 pointer-events-auto">
+            <div className="h-1 hazard-stripe-animated w-full" />
+            <div className="px-4 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-amber-300">
               <AlertTriangle className="w-4 h-4 animate-pulse shrink-0" />
               OMEGA反応検出！全設備を緊急停止しました
             </div>
@@ -183,7 +195,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
 
       {/* 売却ボックス付近フローティング金額ポップアップ */}
       {sellPopups.length > 0 && (
-        <div className="fixed bottom-40 sm:bottom-48 right-6 sm:right-24 z-30 pointer-events-none flex flex-col items-end gap-1">
+        <div className="fixed bottom-40 sm:bottom-48 right-6 sm:right-24 z-30 pointer-events-none flex flex-col items-end gap-1.5">
           {sellPopups.map((p) => {
             const isBig =
               p.rarity === 'SR' ||
@@ -194,20 +206,20 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             return (
               <div
                 key={p.id}
-                className={`animate-popup-float font-black px-2.5 py-1 border-2 border-[#111315] shadow-[3px_3px_0px_#111315] flex items-center gap-1.5 whitespace-nowrap ${
+                className={`animate-popup-float font-bold px-3 py-1 rounded-full flex items-center gap-1.5 whitespace-nowrap backdrop-blur-md border shadow-lg ${
                   isBig
-                    ? 'bg-yellow-300 text-[#111315] text-base sm:text-lg'
-                    : 'bg-emerald-400 text-[#111315] text-sm sm:text-base'
+                    ? 'bg-amber-400/92 text-slate-950 border-amber-200/80 text-sm sm:text-base'
+                    : 'bg-emerald-500/90 text-white border-emerald-200/50 text-xs sm:text-sm'
                 }`}
               >
-                <span>+{formatYenCompact(p.amount)}</span>
+                <span className="font-mono-tech">+{formatYenCompact(p.amount)}</span>
                 {p.count > 1 && (
-                  <span className="text-[10px] font-mono-tech bg-[#111315] text-white px-1 py-0.5 leading-none">
+                  <span className="text-[10px] font-mono-tech bg-black/20 px-1.5 py-0.5 rounded-full leading-none">
                     {p.count}枚
                   </span>
                 )}
                 {p.isNew && (
-                  <span className="text-[10px] font-black bg-rose-500 text-white px-1 py-0.5 leading-none">
+                  <span className="text-[9px] font-bold bg-rose-500 text-white px-1.5 py-0.5 rounded-full leading-none">
                     NEW +50%
                   </span>
                 )}
@@ -277,10 +289,10 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                     soundEngine.playClick();
                     toggleProtectCard(card.uid);
                   }}
-                  className={`min-w-0 px-1.5 sm:px-2 py-1 border-2 text-left transition cursor-pointer sm:min-w-[108px] sm:max-w-[132px] shadow-sm ${
+                  className={`min-w-0 px-1.5 sm:px-2.5 py-1.5 rounded-lg text-left transition cursor-pointer sm:min-w-[112px] sm:max-w-[138px] backdrop-blur-md border ${
                     card.protected
-                      ? 'bg-emerald-50 border-emerald-600'
-                      : 'bg-white/95 border-[#111315] hover:bg-yellow-50'
+                      ? 'bg-emerald-50/92 border-emerald-500/70 shadow-sm'
+                      : 'arch-glass hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-0.5">
@@ -324,8 +336,9 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
 
         {/* ガイドピル */}
         {hintText && activeDrawer === 'none' && (
-          <div className="bg-[#111315]/88 text-yellow-300 border border-yellow-400/70 px-3 py-1 text-[10px] sm:text-xs font-bold backdrop-blur-sm shadow text-center">
-            {hintText}
+          <div className="arch-glass-dark rounded-full text-slate-100 px-3.5 py-1.5 text-[10px] sm:text-xs font-medium text-center flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 text-amber-400 led-dot shrink-0" />
+            <span>{hintText}</span>
           </div>
         )}
 
@@ -336,7 +349,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               <button
                 type="button"
                 onClick={onGrabPack}
-                className="px-4 sm:px-6 py-2.5 bg-yellow-400 hover:bg-yellow-300 active:translate-y-0.5 text-[#111315] font-black text-xs sm:text-sm border-2 border-[#111315] shadow-[3px_3px_0px_#111315] flex items-center gap-2 cursor-pointer transition"
+                className="px-5 sm:px-7 py-2.5 rounded-xl arch-btn-primary hover:brightness-105 active:scale-[0.98] font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition"
               >
                 <Package className="w-4 h-4" />
                 パックを取る {grabCount > 1 ? `(${grabCount})` : ''}
@@ -348,10 +361,10 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               <button
                 type="button"
                 onClick={onSellAll}
-                className={`px-4 py-2.5 font-black text-xs sm:text-sm border-2 border-[#111315] shadow-[3px_3px_0px_#111315] flex items-center gap-2 cursor-pointer transition active:translate-y-0.5 ${
+                className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition active:scale-[0.98] border shadow-lg backdrop-blur-md ${
                   allProtected
-                    ? 'bg-sky-300 hover:bg-sky-200 text-[#111315]'
-                    : 'bg-emerald-400 hover:bg-emerald-300 text-[#111315]'
+                    ? 'bg-sky-500/92 hover:bg-sky-400 text-white border-sky-200/50'
+                    : 'bg-emerald-500/92 hover:bg-emerald-400 text-white border-emerald-200/50'
                 }`}
               >
                 {allProtected ? <Archive className="w-4 h-4" /> : <Send className="w-4 h-4" />}
@@ -366,9 +379,9 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           <button
             type="button"
             onClick={openFinishRunModal}
-            className="pointer-events-auto px-4 py-1.5 bg-[#111315] hover:bg-neutral-800 text-yellow-300 font-black text-[11px] sm:text-xs border-2 border-yellow-400 shadow flex items-center gap-1.5 cursor-pointer"
+            className="pointer-events-auto px-4 py-1.5 rounded-full arch-glass-dark hover:brightness-115 text-amber-200 font-semibold text-[11px] sm:text-xs border border-amber-300/40 flex items-center gap-1.5 cursor-pointer transition"
           >
-            <Flag className="w-3.5 h-3.5 text-yellow-400" />
+            <Flag className="w-3.5 h-3.5 text-amber-300" />
             業務終了（クリア確定）
           </button>
         )}
@@ -378,15 +391,15 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           <button
             type="button"
             onClick={continueGame}
-            className="pointer-events-auto px-4 py-2 bg-yellow-400 text-[#111315] font-black text-xs border-2 border-[#111315] shadow flex items-center gap-1.5 cursor-pointer"
+            className="pointer-events-auto px-4 py-2 rounded-full arch-btn-primary font-bold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Award className="w-4 h-4" />
             クリア証明書を表示
           </button>
         )}
 
-        {/* メインドック */}
-        <div className="w-full max-w-2xl flex items-center justify-between gap-1 bg-white/92 border-2 border-[#111315] p-1 sm:p-1.5 backdrop-blur-sm shadow-[4px_4px_0px_rgba(17,19,21,0.85)] pointer-events-auto overflow-hidden">
+        {/* メインドック（すりガラス精密コントロールバー） */}
+        <div className="w-full max-w-2xl flex items-center justify-between gap-1.5 arch-glass rounded-2xl p-1.5 pointer-events-auto overflow-hidden">
           {/* 左: ショップ・図鑑・設定 */}
           <div className="flex items-center gap-1 shrink-0">
             {!cleared && (
@@ -397,10 +410,10 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                   soundEngine.playClick();
                   setActiveDrawer(activeDrawer === 'shop' ? 'none' : 'shop');
                 }}
-                className={`px-2 sm:px-3.5 py-2 text-[10px] sm:text-xs font-black border-2 flex items-center gap-1 cursor-pointer transition ${
+                className={`px-2.5 sm:px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                   activeDrawer === 'shop'
-                    ? 'bg-yellow-400 text-[#111315] border-[#111315]'
-                    : 'bg-[#111315] text-yellow-400 border-[#111315] hover:bg-neutral-800'
+                    ? 'arch-btn-primary'
+                    : 'arch-btn-dark hover:brightness-110 text-amber-300'
                 }`}
               >
                 <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -414,10 +427,10 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                 soundEngine.playClick();
                 setActiveDrawer(activeDrawer === 'collection' ? 'none' : 'collection');
               }}
-              className={`px-2 sm:px-3.5 py-2 text-[10px] sm:text-xs font-black border-2 flex items-center gap-1 cursor-pointer transition ${
+              className={`px-2.5 sm:px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
                 activeDrawer === 'collection'
-                  ? 'bg-yellow-400 text-[#111315] border-[#111315]'
-                  : 'bg-white text-[#111315] border-neutral-400 hover:border-[#111315]'
+                  ? 'arch-btn-primary'
+                  : 'arch-btn-light hover:bg-white'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -430,7 +443,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                 soundEngine.playClick();
                 setActiveDrawer(activeDrawer === 'settings' ? 'none' : 'settings');
               }}
-              className="p-1.5 sm:p-2 bg-white text-[#111315] border-2 border-neutral-400 hover:border-[#111315] cursor-pointer"
+              className="p-2 rounded-xl arch-btn-light hover:bg-white cursor-pointer transition"
               aria-label="設定"
             >
               <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -438,7 +451,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           </div>
 
           {/* 右: 視点プリセット */}
-          <div className="flex items-center gap-1 min-w-0 overflow-x-auto justify-end">
+          <div className="flex items-center gap-1 min-w-0 overflow-x-auto justify-end bg-slate-900/[0.05] rounded-xl p-0.5">
             {cameraButtons.map((btn) => {
               const Icon = btn.icon;
               const active = cameraPreset === btn.id;
@@ -451,10 +464,10 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                     soundEngine.playClick();
                     setCameraPreset(btn.id);
                   }}
-                  className={`p-1.5 sm:px-2 sm:py-2 text-[10px] sm:text-[11px] font-bold border flex items-center gap-1 cursor-pointer transition shrink-0 ${
+                  className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shrink-0 ${
                     active
-                      ? 'bg-[#111315] text-white border-[#111315]'
-                      : 'bg-neutral-100 text-neutral-700 border-neutral-300 hover:border-[#111315]'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
                   }`}
                   title={btn.label}
                 >

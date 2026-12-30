@@ -1,10 +1,78 @@
 import * as THREE from 'three';
 import { TOTAL_PACKS, type QualityLevel } from '../../types/game';
-import { createBoosterPackTexture } from '../textures/proceduralPBR';
+import {
+  createBoosterPackTexture,
+  createContactShadowTexture,
+  createPackPileTextures,
+} from '../textures/proceduralPBR';
 
 /**
- * 中央に山積みになった 1,000,000 パックの山。
- * 残パック数に応じてマウンドの高さ・広がり・表示パック枚数が連続的に縮小する。
+ * 低ポリの「ふっくら立体ピロー袋」ジオメトリ（中央に膨らみ＋上下の薄いアルミ圧着クリンプ縁）。
+ * 1ドローコール InstancedMesh で敷き詰めても超軽量で、平たい四角板とは別次元の実在感を出す。
+ */
+function createPillowPackGeometry(w = 0.2, l = 0.33, maxThickness = 0.028): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, maxThickness, l, 2, 1, 6);
+  const pos = geo.attributes.position;
+  const halfW = w * 0.5;
+  const halfL = l * 0.5;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = Math.abs(x) / halfW; // 0..1
+    const nz = Math.abs(z) / halfL; // 0..1
+
+    // 上下15%は平たい圧着シール縁（クリンプ）
+    const isCrimp = nz > 0.78;
+    let bulge: number;
+    if (isCrimp) {
+      bulge = 0.14;
+    } else {
+      const zCurve = Math.cos((nz / 0.78) * Math.PI * 0.5);
+      const xCurve = 1.0 - 0.38 * nx * nx;
+      bulge = Math.max(0.18, 0.28 + 0.78 * zCurve * xCurve);
+    }
+
+    pos.setY(i, Math.sign(y || 1) * (maxThickness * 0.5) * bulge);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * 序盤の10〜数千パックでも「山が減り始めた」と実感でき、中盤〜終盤まで滑らかに縮小する
+ * 厳密単調増加のハイブリッド充填カーブ（0..1）。
+ */
+function computeVisualFill(remainingPacks: number): number {
+  const r = Math.max(0, Math.min(1, remainingPacks / TOTAL_PACKS));
+  if (r <= 0) return 0;
+  if (r >= 1) return 1;
+  // 序盤（残り99.9%〜90%）の微細な減りも視認しつつ、全体で自然に山が低くなる
+  const linearPart = Math.pow(r, 0.72) * 0.86;
+  const earlyResponse = Math.pow(r, 0.18) * 0.14;
+  return Math.max(0, Math.min(1, linearPart + earlyResponse));
+}
+
+interface PackCoord {
+  angle: number;
+  rNorm: number; // 0..1 (1超は裾野の散乱パック)
+  rotX: number;
+  rotY: number;
+  rotZ: number;
+  layer: number; // 0..1
+  scale: number;
+  isSkirt: boolean;
+  brightness: number;
+}
+
+/**
+ * 中央に山積みになった 10,000,000 パックの山。
+ * - 重なったアルミパック集合PBRマウンド（頂点カラーAO付き）
+ * - 低ポリ立体ピロー袋 InstancedMesh（1ドローコール・castShadow=false・個体差AO）
+ * - ベイク接地AO影
+ * - 1パック単位の抜き取り＆マイクロ崩落アニメーション
  */
 export class PackMountain {
   public readonly group = new THREE.Group();
@@ -13,174 +81,338 @@ export class PackMountain {
   public readonly omegaPackTexture: THREE.CanvasTexture;
 
   private coreMesh: THREE.Mesh;
+  private contactShadow: THREE.Mesh;
   private instancedPacks: THREE.InstancedMesh;
   private maxInstances: number;
-  private currentRatio = 1.0;
+  private currentRemaining = TOTAL_PACKS;
+  private currentFill = 1.0;
+  private dirty = false;
+  private lastRebuildTime = 0;
   private omegaBeacon: THREE.Mesh;
 
-  // 決定論的インスタンス配置データ（正規化）
-  private instanceCoords: Array<{
-    angle: number;
-    rNorm: number; // 0..1
-    rotX: number;
-    rotY: number;
-    rotZ: number;
-    layer: number; // 0..1
-  }> = [];
+  private instanceCoords: PackCoord[] = [];
+  private activeCount = 0;
+  private peakDisturbance = 0;
+  private disturbPhase = 0;
+  private peakIndices: number[] = [];
 
   private dummy = new THREE.Object3D();
+  private tmpColor = new THREE.Color();
 
   constructor(quality: QualityLevel) {
     this.packTexture = createBoosterPackTexture(false);
     this.omegaPackTexture = createBoosterPackTexture(true);
+    const pileTex = createPackPileTextures(4.2, 3.0);
 
-    this.maxInstances = quality === 'high' ? 1800 : quality === 'medium' ? 1100 : 550;
+    // 1ドローコールで高密度＋60fps維持
+    this.maxInstances = quality === 'high' ? 2200 : quality === 'medium' ? 1300 : 650;
 
-    // 1. 中核マウンド（密集したパックの土台シルエット）
-    const coreGeo = new THREE.ConeGeometry(2.75, 2.35, 32, 8);
-    coreGeo.translate(0, 1.175, 0);
-    // 頂点をわずかに丸く自然に
+    // 0. ベイク接地AO影（動的影負荷ゼロで床への接地感を劇的に向上）
+    const shadowTex = createContactShadowTexture();
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9,
+    });
+    this.contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), shadowMat);
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.y = 0.009;
+    this.group.add(this.contactShadow);
+
+    // 1. 有機的な多峰パック集合マウンド（頂点カラーAO付き）
+    const coreGeo = new THREE.CylinderGeometry(0.18, 2.86, 2.26, 40, 12, false);
+    coreGeo.translate(0, 1.13, 0);
     const pos = coreGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
       const r = Math.hypot(x, z);
-      const yNorm = y / 2.35;
-      const dome = Math.sin(yNorm * Math.PI * 0.5);
-      const wave = 1 + 0.05 * Math.sin(Math.atan2(z, x) * 5 + y * 1.4);
-      if (y > 0.05) {
-        pos.setX(i, x * wave * (0.94 + 0.06 * dome));
-        pos.setZ(i, z * wave * (0.94 + 0.06 * dome));
-        pos.setY(i, Math.pow(yNorm, 0.82) * 2.18);
-      } else if (r > 0.1) {
-        pos.setX(i, x * wave);
-        pos.setZ(i, z * wave);
-      }
+      const ang = Math.atan2(z, x);
+      const yNorm = Math.max(0, Math.min(1, y / 2.26));
+
+      // 自然に崩れた多峰シルエット（円錐の規則性を消す）
+      const lobe1 = 0.075 * Math.sin(ang * 3.0 + 0.5);
+      const lobe2 = 0.048 * Math.cos(ang * 5.0 - yNorm * 2.2);
+      const lobe3 = 0.03 * Math.sin(ang * 7.0 + yNorm * 3.4);
+      const organic = 1 + (lobe1 + lobe2 + lobe3) * (1 - 0.35 * yNorm);
+
+      // ドーム状のなだらかな稜線＋裾野の広がり
+      const skirtCurve = Math.pow(1 - yNorm, 0.78);
+      const radTarget = r > 0.02 ? (2.82 * skirtCurve + 0.14) * organic : r;
+      const scaleR = r > 0.02 ? radTarget / r : 1;
+      const ny = Math.pow(yNorm, 0.88) * 2.16 * (1 + 0.045 * Math.sin(ang * 2.0 + 0.8) * (1 - yNorm));
+
+      pos.setXYZ(i, x * scaleR, y > 0.01 ? ny : 0, z * scaleR);
+
+      // 頂点カラーAO（底面・窪みは暗く、稜線上部は明るく）
+      const crevice = 0.5 + 0.5 * (lobe1 + lobe2);
+      const ao = Math.min(1, 0.42 + yNorm * 0.48 + crevice * 0.12);
+      colors[i * 3] = ao;
+      colors[i * 3 + 1] = ao * 1.01;
+      colors[i * 3 + 2] = ao * 1.04;
     }
+
+    coreGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     coreGeo.computeVertexNormals();
 
     const coreMat = new THREE.MeshStandardMaterial({
-      color: 0x26354d,
-      map: this.packTexture,
-      roughness: 0.36,
-      metalness: 0.45,
+      color: 0x2a3b57,
+      map: pileTex.map,
+      bumpMap: pileTex.bumpMap,
+      bumpScale: 0.055,
+      roughnessMap: pileTex.roughnessMap,
+      roughness: 0.44,
+      metalness: 0.48,
+      vertexColors: true,
     });
     this.coreMesh = new THREE.Mesh(coreGeo, coreMat);
     this.coreMesh.castShadow = true;
     this.coreMesh.receiveShadow = true;
     this.group.add(this.coreMesh);
 
-    // 2. 表面をぎっしり覆う個別ブースターパック InstancedMesh
-    const packGeo = new THREE.BoxGeometry(0.19, 0.016, 0.32);
+    // 2. 低ポリ立体ピロー袋 InstancedMesh（1ドローコール・裾野散乱統合）
+    const packGeo = createPillowPackGeometry(0.2, 0.33, 0.028);
     const packMat = new THREE.MeshStandardMaterial({
       map: this.packTexture,
-      roughness: 0.24,
-      metalness: 0.62,
+      roughness: 0.22,
+      metalness: 0.68,
     });
     this.instancedPacks = new THREE.InstancedMesh(packGeo, packMat, this.maxInstances);
-    this.instancedPacks.castShadow = quality === 'high';
+    this.instancedPacks.castShadow = false; // 土台とベイクAO影で軽量＆リアル接地
     this.instancedPacks.receiveShadow = true;
 
-    // 決定論的シードで山表面へ立体配置
     let seed = 0x51a0f3;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 4294967296;
     };
 
+    const skirtStart = Math.floor(this.maxInstances * 0.88);
     for (let i = 0; i < this.maxInstances; i++) {
-      // 黄金角らせん＋ランダム揺らぎで均等に敷き詰める
-      const t = i / this.maxInstances;
-      const rNorm = Math.sqrt(t) * (0.9 + rand() * 0.12);
-      const angle = i * 2.3999632 + (rand() - 0.5) * 0.28;
-      this.instanceCoords.push({
-        angle,
-        rNorm: Math.min(1, rNorm),
-        rotX: (rand() - 0.5) * 0.55,
-        rotY: rand() * Math.PI * 2,
-        rotZ: (rand() - 0.5) * 0.55,
-        layer: rand(),
-      });
+      const isSkirt = i >= skirtStart;
+      if (isSkirt) {
+        // 裾野の床へ自然にこぼれ落ちた散乱パック
+        const ang = rand() * Math.PI * 2;
+        const rNorm = 0.96 + Math.pow(rand(), 0.72) * 0.34;
+        this.instanceCoords.push({
+          angle: ang,
+          rNorm,
+          rotX: (rand() - 0.5) * 0.09,
+          rotY: rand() * Math.PI * 2,
+          rotZ: (rand() - 0.5) * 0.09,
+          layer: rand(),
+          scale: 0.96 + rand() * 0.14,
+          isSkirt: true,
+          brightness: 0.82 + rand() * 0.22,
+        });
+      } else {
+        // 黄金角らせん＋不規則揺らぎで稜線までびっしり立体配置
+        const t = i / skirtStart;
+        const rNorm = Math.sqrt(t) * (0.94 + rand() * 0.09);
+        const angle = i * 2.3999632 + (rand() - 0.5) * 0.34;
+        const layer = rand();
+        const heightAo = 1 - Math.min(1, rNorm) * 0.24;
+        const brightness = Math.min(1.08, (0.76 + layer * 0.28) * heightAo + (rand() - 0.5) * 0.08);
+        this.instanceCoords.push({
+          angle,
+          rNorm: Math.min(1.03, rNorm),
+          rotX: (rand() - 0.5) * 0.62,
+          rotY: rand() * Math.PI * 2,
+          rotZ: (rand() - 0.5) * 0.62,
+          layer,
+          scale: 0.94 + layer * 0.2,
+          isSkirt: false,
+          brightness,
+        });
+      }
+    }
+
+    // instanceColor を1回焼き込み（銀アルミ個体差＋奥/底の擬似AO）
+    for (let i = 0; i < this.maxInstances; i++) {
+      const b = this.instanceCoords[i].brightness;
+      this.tmpColor.setRGB(b * 0.97, b * 0.99, Math.min(1.0, b * 1.04));
+      this.instancedPacks.setColorAt(i, this.tmpColor);
+    }
+    if (this.instancedPacks.instanceColor) {
+      this.instancedPacks.instanceColor.needsUpdate = true;
+    }
+
+    // 山頂近傍の抜き取りアニメーション対象インデックスを記録（先頭=頂上付近）
+    for (let i = 0; i < Math.min(12, this.maxInstances); i++) {
+      this.peakIndices.push(i);
     }
 
     this.group.add(this.instancedPacks);
 
-    // 3. クリック/タップ用の広めの当たり判定（ユーザーストレスゼロ）
+    // 3. クリック/タップ用の広めの当たり判定
     this.hitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.85, 2.95, 2.6, 16),
+      new THREE.CylinderGeometry(2.9, 3.05, 2.55, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    this.hitMesh.position.y = 1.2;
+    this.hitMesh.position.y = 1.22;
     this.hitMesh.name = 'pack_mountain_hit';
     this.group.add(this.hitMesh);
 
     // 4. OMEGA 接近時のみ山頂で輝く黄金光点
     this.omegaBeacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.18, 0),
+      new THREE.OctahedronGeometry(0.16, 0),
       new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
     );
     this.omegaBeacon.position.set(0, 2.65, 0);
     this.group.add(this.omegaBeacon);
 
-    this.applyRatio(1.0, true);
+    this.applyFill(1.0, true);
   }
 
   public setRemainingPacks(remainingPacks: number) {
-    const ratio = Math.max(0, Math.min(1, remainingPacks / TOTAL_PACKS));
-    if (Math.abs(ratio - this.currentRatio) > 0.0012 || (ratio === 0 && this.currentRatio !== 0)) {
-      this.applyRatio(ratio, false);
+    if (remainingPacks === this.currentRemaining) return;
+    this.currentRemaining = remainingPacks;
+    const fill = computeVisualFill(remainingPacks);
+    if (
+      Math.abs(fill - this.currentFill) > 0.00025 ||
+      (fill === 0 && this.currentFill !== 0)
+    ) {
+      this.currentFill = fill;
+      this.dirty = true;
     }
   }
 
-  private applyRatio(ratio: number, force: boolean) {
-    if (!force && Math.abs(ratio - this.currentRatio) < 0.0005) return;
-    this.currentRatio = ratio;
+  /** パックを1枚抜いた瞬間の山頂揺らぎ（周囲数枚のみ軽量更新） */
+  public triggerGrabDisturbance() {
+    this.peakDisturbance = 1.0;
+    this.disturbPhase += 1.37;
+  }
 
-    // 平方根/累乗で視覚的な「山の減り具合」をドラマチックかつリアルに演出
-    const hScale = Math.max(0.03, Math.pow(ratio, 0.55));
-    const rScale = Math.max(0.32, 0.35 + 0.65 * Math.pow(ratio, 0.35));
+  public update(dt: number, autoRate: number) {
+    const now = performance.now();
+    if (this.dirty && now - this.lastRebuildTime >= 100) {
+      this.applyFill(this.currentFill, false);
+      this.dirty = false;
+      this.lastRebuildTime = now;
+    }
 
-    this.coreMesh.visible = ratio > 0.04;
-    this.coreMesh.scale.set(rScale, hScale, rScale);
+    // 自動開封稼働中もごく微細に山頂が動き続ける
+    if (autoRate > 0 && this.currentFill > 0.01) {
+      this.disturbPhase += dt * Math.min(8, 1.5 + Math.log10(autoRate + 1) * 1.4);
+      this.peakDisturbance = Math.max(this.peakDisturbance, 0.22);
+    }
 
-    const visibleCount = Math.max(ratio > 0 ? 18 : 0, Math.round(this.maxInstances * Math.pow(ratio, 0.42)));
-    this.instancedPacks.count = visibleCount;
+    if (this.peakDisturbance > 0.005 && this.activeCount > 0) {
+      this.peakDisturbance = Math.max(0, this.peakDisturbance - dt * 2.8);
+      const hScale = Math.max(0.03, Math.pow(this.currentFill, 0.62));
+      const rScale = Math.max(0.3, 0.32 + 0.68 * Math.pow(this.currentFill, 0.38));
+      const baseRadius = 2.82 * rScale;
+      const maxHeight = 2.2 * hScale;
 
-    const baseRadius = 2.78 * rScale;
-    const maxHeight = 2.22 * hScale;
+      let touched = false;
+      for (const idx of this.peakIndices) {
+        if (idx >= this.activeCount) continue;
+        const c = this.instanceCoords[idx];
+        const rad = c.rNorm * baseRadius;
+        const slopeH = Math.pow(Math.max(0, 1 - Math.min(1, c.rNorm) * Math.min(1, c.rNorm)), 0.72) * maxHeight;
+        const ripple = Math.sin(this.disturbPhase * 5.2 + idx * 1.3) * 0.055 * this.peakDisturbance;
+        const dip = -0.04 * this.peakDisturbance * (1 - idx / 14);
+        this.dummy.position.set(
+          Math.cos(c.angle) * rad,
+          Math.max(0.016, slopeH + c.layer * 0.08 * hScale + ripple + dip),
+          Math.sin(c.angle) * rad
+        );
+        const slopeTilt = Math.min(1, c.rNorm) * 0.52 * hScale;
+        this.dummy.rotation.set(
+          Math.sin(c.angle) * slopeTilt + c.rotX * 0.45 + ripple * 2.4,
+          c.rotY + ripple * 0.8,
+          -Math.cos(c.angle) * slopeTilt + c.rotZ * 0.45 - ripple * 1.8
+        );
+        this.dummy.scale.setScalar(c.scale);
+        this.dummy.updateMatrix();
+        this.instancedPacks.setMatrixAt(idx, this.dummy.matrix);
+        touched = true;
+      }
+      if (touched) {
+        this.instancedPacks.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
 
-    for (let i = 0; i < visibleCount; i++) {
+  private applyFill(fill: number, force: boolean) {
+    if (!force && fill === this.currentFill && !this.dirty) return;
+    this.currentFill = fill;
+
+    const hScale = fill <= 0 ? 0 : Math.max(0.035, Math.pow(fill, 0.62));
+    const rScale = fill <= 0 ? 0.25 : Math.max(0.3, 0.32 + 0.68 * Math.pow(fill, 0.38));
+
+    this.coreMesh.visible = fill > 0.03;
+    // 土台をわずかに内側(0.88x)へ収め、立体ピロー袋が全面を覆って継ぎ目を完全に見せない
+    this.coreMesh.scale.set(rScale * 0.88, Math.max(0.03, hScale * 0.94), rScale * 0.88);
+
+    this.contactShadow.visible = fill > 0.005;
+    this.contactShadow.scale.setScalar(0.36 + 0.64 * rScale);
+    (this.contactShadow.material as THREE.MeshBasicMaterial).opacity = Math.min(0.92, 0.2 + 0.72 * fill);
+
+    const visibleCount =
+      fill <= 0
+        ? 0
+        : Math.max(
+            Math.min(this.currentRemaining, 16),
+            Math.round(this.maxInstances * Math.pow(fill, 0.48))
+          );
+    this.activeCount = Math.min(this.maxInstances, visibleCount);
+    this.instancedPacks.count = this.activeCount;
+
+    const baseRadius = 2.82 * rScale;
+    const maxHeight = 2.2 * hScale;
+
+    for (let i = 0; i < this.activeCount; i++) {
       const c = this.instanceCoords[i];
-      const rad = c.rNorm * baseRadius;
-      const slopeH = Math.pow(Math.max(0, 1 - c.rNorm * c.rNorm), 0.72) * maxHeight;
-      const jitterY = c.layer * 0.09 * Math.max(0.2, hScale);
+      if (c.isSkirt) {
+        const rad = c.rNorm * baseRadius;
+        this.dummy.position.set(
+          Math.cos(c.angle) * rad,
+          0.015 + c.layer * 0.018,
+          Math.sin(c.angle) * rad
+        );
+        this.dummy.rotation.set(c.rotX, c.rotY, c.rotZ);
+      } else {
+        const rad = c.rNorm * baseRadius;
+        const ang = c.angle;
+        const lobe =
+          1 +
+          0.072 * Math.sin(ang * 3.0 + 0.5) * (1 - 0.35 * (1 - c.rNorm)) +
+          0.042 * Math.cos(ang * 5.0 - c.rNorm * 1.4);
+        const effRad = rad * lobe;
+      const rr = Math.min(1, c.rNorm);
+        const slopeH = Math.pow(Math.max(0, 1 - rr * rr), 0.74) * maxHeight;
+        const jitterY = c.layer * 0.095 * Math.max(0.22, hScale);
 
-      this.dummy.position.set(
-        Math.cos(c.angle) * rad,
-        Math.max(0.015, slopeH + jitterY),
-        Math.sin(c.angle) * rad
-      );
+        this.dummy.position.set(
+          Math.cos(ang) * effRad,
+          Math.max(0.018, slopeH + jitterY),
+          Math.sin(ang) * effRad
+        );
 
-      // 斜面に沿うように角度を傾ける
-      const slopeTilt = c.rNorm * 0.52 * hScale;
-      this.dummy.rotation.set(
-        Math.sin(c.angle) * slopeTilt + c.rotX * 0.45,
-        c.rotY,
-        -Math.cos(c.angle) * slopeTilt + c.rotZ * 0.45
-      );
-      this.dummy.scale.setScalar(0.95 + c.layer * 0.14);
+        const slopeTilt = rr * 0.56 * hScale;
+        this.dummy.rotation.set(
+          Math.sin(ang) * slopeTilt + c.rotX * 0.45,
+          c.rotY,
+          -Math.cos(ang) * slopeTilt + c.rotZ * 0.45
+        );
+      }
+      this.dummy.scale.setScalar(c.scale);
       this.dummy.updateMatrix();
       this.instancedPacks.setMatrixAt(i, this.dummy.matrix);
     }
 
     this.instancedPacks.instanceMatrix.needsUpdate = true;
-    this.hitMesh.scale.set(Math.max(0.6, rScale), Math.max(0.4, hScale), Math.max(0.6, rScale));
+    this.hitMesh.scale.set(Math.max(0.6, rScale), Math.max(0.35, hScale), Math.max(0.6, rScale));
   }
 
   public getPeakWorldPosition(out = new THREE.Vector3()): THREE.Vector3 {
-    const hScale = Math.max(0.08, Math.pow(this.currentRatio, 0.55));
-    return out.set(0, 2.2 * hScale + 0.18, 0);
+    const hScale = Math.max(0.08, Math.pow(this.currentFill, 0.62));
+    return out.set(0, 2.2 * hScale + 0.16, 0);
   }
 
   public setOmegaHighlight(active: boolean, elapsed: number) {
@@ -190,7 +422,7 @@ export class PackMountain {
       this.omegaBeacon.position.set(0, peak.y + 0.25 + Math.sin(elapsed * 3.5) * 0.08, 0);
       this.omegaBeacon.rotation.y = elapsed * 2.4;
       this.omegaBeacon.rotation.x = elapsed * 1.4;
-      mat.opacity = 0.75 + 0.25 * Math.sin(elapsed * 6);
+      mat.opacity = 0.78 + 0.22 * Math.sin(elapsed * 6);
     } else {
       mat.opacity = 0;
     }

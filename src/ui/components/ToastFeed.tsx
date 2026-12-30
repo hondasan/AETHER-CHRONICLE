@@ -33,7 +33,7 @@ export function ToastFeed() {
           <div
             key={t.id}
             onClick={() => openCardModal(t.cardId, t.finish)}
-            className="pointer-events-auto animate-toast-in bg-[#111315]/92 text-white border-l-4 px-2.5 py-2 shadow-lg backdrop-blur-sm flex items-center gap-2 cursor-pointer hover:bg-[#1a1e24] transition"
+            className="pointer-events-auto animate-toast-in arch-glass-dark rounded-xl text-white border-l-2 px-2.5 py-2 flex items-center gap-2 cursor-pointer hover:brightness-110 transition"
             style={{ borderLeftColor: meta.color }}
           >
             <div
@@ -51,7 +51,7 @@ export function ToastFeed() {
                 )}
                 {t.finish !== 'NORMAL' && t.finish !== 'FOIL' && (
                   <span
-                    className="shrink-0 whitespace-nowrap text-[8px] px-1 font-black leading-tight font-mono-tech text-[#111315] rounded-[2px]"
+                    className="shrink-0 whitespace-nowrap text-[8px] px-1 font-bold leading-tight font-mono-tech text-slate-950 rounded"
                     style={{ backgroundColor: FINISH_META[t.finish].color }}
                   >
                     {FINISH_META[t.finish].shortJa}
