@@ -4,7 +4,18 @@ import { FINISH_META, FINISH_ORDER, RARITY_META, type CardFinish, type Rarity } 
 
 export const FOIL_PRICE_MULTIPLIER = 3.0;
 export const FIRST_DISCOVERY_BONUS_MULTIPLIER = 0.5; // 初発見ボーナスは売却時に +50%
+export const SR_PLUS_APPRAISAL_BONUS = 1.25; // 「SR以上オート鑑定＆保護」導入時の SR+ 常時売却ボーナス
 export const MAX_DEX_BONUS = 2.0; // コンプで +200% (合計3倍)
+
+export function isSrPlusRarity(rarity: Rarity): boolean {
+  return (
+    rarity === 'SR' ||
+    rarity === 'SSR' ||
+    rarity === 'UR' ||
+    rarity === 'LR' ||
+    rarity === 'SEC'
+  );
+}
 
 export function getMachineCost(id: MachineId, ownedCount: number): number {
   const def = MACHINE_MAP[id];
@@ -56,6 +67,21 @@ export function getMachineMultiplier(id: MachineId, upgrades: readonly UpgradeId
       break;
     case 'archive_reactor':
       if (upgrades.includes('reactor_oc_1')) mul *= 3.0;
+      break;
+    case 'gantry_crane':
+      if (upgrades.includes('gantry_oc_1')) mul *= 2.5;
+      break;
+    case 'asrs_rack':
+      if (upgrades.includes('asrs_oc_1')) mul *= 2.5;
+      break;
+    case 'pneumatic_network':
+      if (upgrades.includes('pneumatic_oc_1')) mul *= 2.5;
+      break;
+    case 'crossbelt_sorter':
+      if (upgrades.includes('crossbelt_oc_1')) mul *= 2.5;
+      break;
+    case 'fulfillment_hub':
+      if (upgrades.includes('fulfillment_oc_1')) mul *= 3.0;
       break;
   }
   return mul;
@@ -111,6 +137,9 @@ export function getPriceMultiplier(
   if (upgrades.includes('buyer_route_4')) routeBonus *= 3.0;
   if (upgrades.includes('buyer_route_5')) routeBonus *= 3.0;
   if (upgrades.includes('buyer_route_6')) routeBonus *= 4.0;
+  if (upgrades.includes('buyer_route_7')) routeBonus *= 4.0;
+  if (upgrades.includes('buyer_route_8')) routeBonus *= 5.0;
+  if (upgrades.includes('buyer_route_9')) routeBonus *= 5.0;
   return dexBonus * routeBonus;
 }
 
@@ -211,7 +240,11 @@ export function computeCardSellPrice(
       : finishOrIsFoil;
   const finishMul = FINISH_META[finish].priceMultiplier;
   const globalMul = getPriceMultiplier(discoveredCount, upgrades);
-  return Math.floor(meta.basePrice * finishMul * globalMul);
+  const appraisalMul =
+    upgrades.includes('auto_protect_sr') && isSrPlusRarity(rarity)
+      ? SR_PLUS_APPRAISAL_BONUS
+      : 1.0;
+  return Math.floor(meta.basePrice * finishMul * globalMul * appraisalMul);
 }
 
 export function computeFirstDiscoveryBonus(sellPrice: number): number {
@@ -246,7 +279,11 @@ export function estimateExpectedMoneyPerPack(
     for (const f of FINISH_ORDER) {
       avgFinishMul += rates[f] * FINISH_META[f].priceMultiplier;
     }
-    const cardEv = RARITY_META[r].basePrice * avgFinishMul * globalMul;
+    const appraisalMul =
+      upgrades.includes('auto_protect_sr') && isSrPlusRarity(r)
+        ? SR_PLUS_APPRAISAL_BONUS
+        : 1.0;
+    const cardEv = RARITY_META[r].basePrice * avgFinishMul * globalMul * appraisalMul;
     expectedPerNormal += (RARITY_META[r].dropWeight / normTotal) * cardEv;
     expectedPerHigh += (RARITY_META[r].highSlotWeight / highTotal) * cardEv;
   }

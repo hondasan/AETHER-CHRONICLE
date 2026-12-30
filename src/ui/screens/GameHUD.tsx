@@ -52,6 +52,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const sellPopups = useGameStore((s) => s.sellPopups);
   const dismissSellPopup = useGameStore((s) => s.dismissSellPopup);
   const toggleProtectCard = useGameStore((s) => s.toggleProtectCard);
+  const autoProtectSR = useGameStore((s) => s.autoProtectSR);
+  const toggleAutoProtectSR = useGameStore((s) => s.toggleAutoProtectSR);
   const omegaPending = useGameStore((s) => s.omegaPending);
   const omegaFoundInRun = useGameStore((s) => s.omegaFoundInRun);
   const openFinishRunModal = useGameStore((s) => s.openFinishRunModal);
@@ -162,7 +164,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               <span className="text-slate-700">{((openedPacks / TOTAL_PACKS) * 100).toFixed(2)}%</span>
             </div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
-              <span className="text-xs sm:text-base font-mono-tech font-bold leading-tight text-slate-900 whitespace-nowrap">
+              <span className="text-[11px] sm:text-base font-mono-tech font-bold leading-tight text-slate-900 whitespace-nowrap">
                 {formatNumber(remaining)}
               </span>
               <span className="hidden sm:inline text-[9px] font-mono-tech text-slate-500 whitespace-nowrap">
@@ -301,6 +303,13 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
           </button>
           <button
             type="button"
+            onClick={() => debugAddMoney(10_000_000_000_000_000_000)}
+            className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
+          >
+            +¥1,000京
+          </button>
+          <button
+            type="button"
             onClick={() => debugSetRemaining(500)}
             className="px-2 py-1 bg-white/15 hover:bg-white/25 cursor-pointer text-left"
           >
@@ -318,6 +327,31 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
 
       {/* 下部コンテキスト操作ガイド & 査定チップ & アクションバー */}
       <div className="fixed bottom-0 left-0 right-0 z-20 pb-safe px-2 sm:px-4 pointer-events-none flex flex-col items-center gap-1.5 sm:gap-2">
+        {/* SR+自動保護ロック ワンタップ切替（導入済み＆展開中） */}
+        {activeDrawer === 'none' &&
+          manualPhase === 'revealed' &&
+          upgrades.includes('auto_protect_sr') && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.playClick();
+                toggleAutoProtectSR();
+              }}
+              className={`pointer-events-auto px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition border backdrop-blur-md shadow-sm ${
+                autoProtectSR
+                  ? 'bg-emerald-500/90 text-white border-emerald-200/70'
+                  : 'arch-glass text-slate-700 border-slate-900/15 hover:bg-white'
+              }`}
+            >
+              <Lock className="w-3 h-3 shrink-0" />
+              <span>SR+自動ロック: {autoProtectSR ? 'ON' : 'OFF'}</span>
+              <span className="text-[9px] opacity-80 hidden sm:inline">
+                （売却+25%・自動展示は常時有効）
+              </span>
+            </button>
+          )}
+
         {/* 展開カード査定チップバー（カードごとの価値・NEW+50%・保護ロックが一目でわかる） */}
         {activeDrawer === 'none' && manualPhase === 'revealed' && currentHand.length > 0 && (
           <div className="w-full max-w-3xl grid grid-cols-5 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1 sm:gap-1.5 pb-0.5 pointer-events-auto">

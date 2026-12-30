@@ -63,8 +63,8 @@ export function TitleScreen() {
           </h1>
 
           <p className="mt-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-            10,000,000,000パック（100億）の山から、世界に1枚だけの超ウルトラレアを発掘せよ。
-            最初は自分の手で剥き、売却ボックスで資金を稼ぎ、やがて巨大な自動ラインを築き上げろ。
+            1,000,000,000,000パック（1兆）の山から、世界に1枚だけの超ウルトラレアを発掘せよ。
+            最初は自分の手で剥き、売却ボックスで資金を稼ぎ、やがて超巨大物流ラインを築き上げろ。
           </p>
 
           {/* 完全ランダム封入プレート */}
@@ -73,9 +73,9 @@ export function TitleScreen() {
               <Shuffle className="w-4 h-4" />
             </div>
             <div className="leading-snug text-slate-600">
-              <div className="font-bold text-slate-900 text-xs">完全ランダム封入（1 / 10,000,000,000）</div>
+              <div className="font-bold text-slate-900 text-xs">完全ランダム封入（1 / 1,000,000,000,000）</div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                あたりは1〜100億パック目の完全ランダムな位置に1パックだけ封入されています。
+                あたりは1〜1兆パック目の完全ランダムな位置に1パックだけ封入されています。
               </div>
             </div>
           </div>

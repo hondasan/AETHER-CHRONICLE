@@ -22,6 +22,8 @@ export function ShopDrawer() {
   const upgrades = useGameStore((s) => s.upgrades);
   const buyMachine = useGameStore((s) => s.buyMachine);
   const buyUpgrade = useGameStore((s) => s.buyUpgrade);
+  const autoProtectSR = useGameStore((s) => s.autoProtectSR);
+  const toggleAutoProtectSR = useGameStore((s) => s.toggleAutoProtectSR);
 
   const [tab, setTab] = useState<'machines' | 'upgrades'>('machines');
   const [qty, setQty] = useState<1 | 10 | 'MAX'>(1);
@@ -242,10 +244,30 @@ export function ShopDrawer() {
                       {eta}
                     </div>
                     {owned ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                        <Check className="w-4 h-4" />
-                        導入済み
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {u.id === 'auto_protect_sr' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.unlock();
+                              soundEngine.playClick();
+                              toggleAutoProtectSR();
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 cursor-pointer transition border ${
+                              autoProtectSR
+                                ? 'bg-emerald-600 text-white border-emerald-500'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Lock className="w-3 h-3" />
+                            自動保護ロック: {autoProtectSR ? 'ON' : 'OFF'}
+                          </button>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                          <Check className="w-4 h-4" />
+                          導入済み
+                        </span>
+                      </div>
                     ) : !unlocked ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500">
                         <Lock className="w-3.5 h-3.5" />

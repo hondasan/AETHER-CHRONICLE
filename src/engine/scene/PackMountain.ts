@@ -10,8 +10,8 @@ import {
  * 低ポリの「ふっくら立体ピロー袋」ジオメトリ（中央に膨らみ＋上下の薄いアルミ圧着クリンプ縁）。
  * 1ドローコール InstancedMesh で敷き詰めても超軽量で、平たい四角板とは別次元の実在感を出す。
  */
-function createPillowPackGeometry(w = 0.135, l = 0.22, maxThickness = 0.021): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(w, maxThickness, l, 1, 1, 4);
+function createPillowPackGeometry(w = 0.145, l = 0.235, maxThickness = 0.022): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, maxThickness, l, 1, 1, 3);
   const pos = geo.attributes.position;
   const halfW = w * 0.5;
   const halfL = l * 0.5;
@@ -68,7 +68,7 @@ interface PackCoord {
 }
 
 /**
- * 中央に山積みになった 10,000,000,000 パックの超巨大マウンド。
+ * 中央に山積みになった 1,000,000,000,000（1兆）パックの超巨大マウンド（直径約15m × 高さ約6m）。
  * - 高密度シームレスアルミパック集合PBRマウンド（頂点カラーAO付き）
  * - 小型低ポリ立体ピロー袋 InstancedMesh（1ドローコール・castShadow=false・個体差AO）
  * - ベイク接地AO影
@@ -102,10 +102,10 @@ export class PackMountain {
   constructor(quality: QualityLevel) {
     this.packTexture = createBoosterPackTexture(false);
     this.omegaPackTexture = createBoosterPackTexture(true);
-    const pileTex = createPackPileTextures(9.5, 6.5);
+    const pileTex = createPackPileTextures(14.5, 9.5);
 
-    // 1ドローコールで超高密度＋60fps維持（軽量小型ピロー袋）
-    this.maxInstances = quality === 'high' ? 5500 : quality === 'medium' ? 3200 : 1600;
+    // 1ドローコールで超高密度＋60fps維持（直径15m×高さ6m・軽量小型ピロー袋）
+    this.maxInstances = quality === 'high' ? 9000 : quality === 'medium' ? 5000 : 2400;
 
     // 0. ベイク接地AO影（動的影負荷ゼロで床への接地感を劇的に向上）
     const shadowTex = createContactShadowTexture();
@@ -115,14 +115,14 @@ export class PackMountain {
       depthWrite: false,
       opacity: 0.9,
     });
-    this.contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 12.6), shadowMat);
+    this.contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(18.5, 18.5), shadowMat);
     this.contactShadow.rotation.x = -Math.PI / 2;
     this.contactShadow.position.y = 0.009;
     this.group.add(this.contactShadow);
 
     // 1. 有機的な超大型多峰パック集合マウンド（頂点カラーAO付き）
-    const coreGeo = new THREE.CylinderGeometry(0.28, 5.05, 4.05, 44, 14, false);
-    coreGeo.translate(0, 2.025, 0);
+    const coreGeo = new THREE.CylinderGeometry(0.42, 7.45, 6.1, 48, 16, false);
+    coreGeo.translate(0, 3.05, 0);
     const pos = coreGeo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
@@ -132,7 +132,7 @@ export class PackMountain {
       const z = pos.getZ(i);
       const r = Math.hypot(x, z);
       const ang = Math.atan2(z, x);
-      const yNorm = Math.max(0, Math.min(1, y / 4.05));
+      const yNorm = Math.max(0, Math.min(1, y / 6.1));
 
       // 自然に崩れた多峰シルエット（円錐の規則性を消す）
       const lobe1 = 0.072 * Math.sin(ang * 3.0 + 0.5);
@@ -142,9 +142,9 @@ export class PackMountain {
 
       // ドーム状のなだらかな稜線＋裾野の広がり
       const skirtCurve = Math.pow(1 - yNorm, 0.78);
-      const radTarget = r > 0.02 ? (5.05 * skirtCurve + 0.22) * organic : r;
+      const radTarget = r > 0.02 ? (7.45 * skirtCurve + 0.3) * organic : r;
       const scaleR = r > 0.02 ? radTarget / r : 1;
-      const ny = Math.pow(yNorm, 0.88) * 3.92 * (1 + 0.045 * Math.sin(ang * 2.0 + 0.8) * (1 - yNorm));
+      const ny = Math.pow(yNorm, 0.88) * 5.9 * (1 + 0.045 * Math.sin(ang * 2.0 + 0.8) * (1 - yNorm));
 
       pos.setXYZ(i, x * scaleR, y > 0.01 ? ny : 0, z * scaleR);
 
@@ -165,8 +165,8 @@ export class PackMountain {
       bumpMap: pileTex.bumpMap,
       bumpScale: 0.06,
       roughnessMap: pileTex.roughnessMap,
-      roughness: 0.88,
-      metalness: 0.14,
+      roughness: 0.9,
+      metalness: 0.12,
       vertexColors: true,
     });
     this.coreMesh = new THREE.Mesh(coreGeo, coreMat);
@@ -175,7 +175,7 @@ export class PackMountain {
     this.group.add(this.coreMesh);
 
     // 2. 小型低ポリ立体ピロー袋 InstancedMesh（1ドローコール・裾野散乱統合）
-    const packGeo = createPillowPackGeometry(0.135, 0.22, 0.021);
+    const packGeo = createPillowPackGeometry(0.145, 0.235, 0.022);
     const packMat = new THREE.MeshStandardMaterial({
       map: this.packTexture,
       roughness: 0.22,
@@ -191,7 +191,7 @@ export class PackMountain {
       return seed / 4294967296;
     };
 
-    const skirtStart = Math.floor(this.maxInstances * 0.85);
+    const skirtStart = Math.floor(this.maxInstances * 0.84);
     for (let i = 0; i < this.maxInstances; i++) {
       const isSkirt = i >= skirtStart;
       if (isSkirt) {
@@ -241,8 +241,8 @@ export class PackMountain {
       this.instancedPacks.instanceColor.needsUpdate = true;
     }
 
-    // 山頂近傍の抜き取りアニメーション対象インデックスを記録（先頭16枚）
-    for (let i = 0; i < Math.min(16, this.maxInstances); i++) {
+    // 山頂近傍の抜き取りアニメーション対象インデックスを記録（先頭20枚）
+    for (let i = 0; i < Math.min(20, this.maxInstances); i++) {
       this.peakIndices.push(i);
     }
 
@@ -250,19 +250,19 @@ export class PackMountain {
 
     // 3. クリック/タップ用の広めの当たり判定
     this.hitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.2, 5.4, 4.2, 16),
+      new THREE.CylinderGeometry(7.6, 7.8, 6.2, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    this.hitMesh.position.y = 2.05;
+    this.hitMesh.position.y = 3.05;
     this.hitMesh.name = 'pack_mountain_hit';
     this.group.add(this.hitMesh);
 
     // 4. OMEGA 接近時のみ山頂で輝く黄金光点
     this.omegaBeacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.2, 0),
+      new THREE.OctahedronGeometry(0.26, 0),
       new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
     );
-    this.omegaBeacon.position.set(0, 4.05, 0);
+    this.omegaBeacon.position.set(0, 6.1, 0);
     this.group.add(this.omegaBeacon);
 
     this.applyFill(1.0, true);
@@ -305,8 +305,8 @@ export class PackMountain {
       this.peakDisturbance = Math.max(0, this.peakDisturbance - dt * 2.8);
       const hScale = Math.max(0.03, Math.pow(this.currentFill, 0.62));
       const rScale = Math.max(0.3, 0.32 + 0.68 * Math.pow(this.currentFill, 0.38));
-      const baseRadius = 5.05 * rScale;
-      const maxHeight = 3.95 * hScale;
+      const baseRadius = 7.45 * rScale;
+      const maxHeight = 5.95 * hScale;
 
       let touched = false;
       for (const idx of this.peakIndices) {
@@ -363,8 +363,8 @@ export class PackMountain {
     this.activeCount = Math.min(this.maxInstances, visibleCount);
     this.instancedPacks.count = this.activeCount;
 
-    const baseRadius = 5.05 * rScale;
-    const maxHeight = 3.95 * hScale;
+    const baseRadius = 7.45 * rScale;
+    const maxHeight = 5.95 * hScale;
 
     for (let i = 0; i < this.activeCount; i++) {
       const c = this.instanceCoords[i];
@@ -412,7 +412,7 @@ export class PackMountain {
 
   public getPeakWorldPosition(out = new THREE.Vector3()): THREE.Vector3 {
     const hScale = Math.max(0.08, Math.pow(this.currentFill, 0.62));
-    return out.set(0, 3.95 * hScale + 0.22, 0);
+    return out.set(0, 5.95 * hScale + 0.28, 0);
   }
 
   public setOmegaHighlight(active: boolean, elapsed: number) {

@@ -25,7 +25,7 @@ export class ShowcaseWall {
   private backMat: THREE.MeshStandardMaterial;
 
   constructor() {
-    this.group.position.set(-12.92, 0, 0);
+    this.group.position.set(-18.92, 0, 0);
     this.group.rotation.y = Math.PI / 2;
 
     const caseW = 7.4;

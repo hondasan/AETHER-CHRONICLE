@@ -22,8 +22,8 @@ export class SellBox {
   private lastDisplayUpdate = 0;
 
   constructor() {
-    this.group.position.set(3.75, 0, 5.45);
-    this.group.rotation.y = -0.58;
+    this.group.position.set(5.4, 0, 8.2);
+    this.group.rotation.y = -0.56;
 
     const steelTex = createStainlessTexture();
     const steelMat = new THREE.MeshStandardMaterial({

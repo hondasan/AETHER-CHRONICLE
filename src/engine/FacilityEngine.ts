@@ -70,7 +70,7 @@ export class FacilityEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xebebea);
-    this.scene.fog = new THREE.Fog(0xebebea, 22, 48);
+    this.scene.fog = new THREE.Fog(0xebebea, 34, 72);
 
     // 軽量 PMREM 環境反射（起動時1回だけ焼き込んで即座に一時オブジェクト破棄）
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -81,7 +81,7 @@ export class FacilityEngine {
     roomEnv.dispose();
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 75);
+    this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 110);
     this.cameraCtrl = new CameraController(this.camera);
     this.cameraCtrl.setAspect(w / h);
 
@@ -351,11 +351,11 @@ export class FacilityEngine {
       this.cameraCtrl.setPreset(s.cameraPreset);
     }
 
-    // タイトル背景時は広大な大ホールと超巨大パック山をゆっくり周回
+    // タイトル背景時は超巨大38m大ホールと直径15mパック山をゆっくり周回
     if (s.screen === 'title') {
       const a = this.elapsed * 0.11;
-      this.camera.position.set(Math.sin(a) * 9.8, 3.45, Math.cos(a) * 9.8);
-      this.camera.lookAt(0, 1.85, 0);
+      this.camera.position.set(Math.sin(a) * 14.6, 5.2, Math.cos(a) * 14.6);
+      this.camera.lookAt(0, 2.65, 0);
     } else {
       this.cameraCtrl.update(dt, this.elapsed);
     }

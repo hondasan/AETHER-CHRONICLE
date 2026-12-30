@@ -123,14 +123,27 @@ export function SettingsModal() {
             <button
               type="button"
               onClick={toggleAutoProtectSR}
-              className={`w-full py-2.5 px-3 border-2 text-xs font-bold flex items-center justify-between cursor-pointer ${
+              className={`w-full py-2.5 px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition ${
                 autoProtectSR
-                  ? 'bg-emerald-50 border-emerald-600 text-emerald-900'
-                  : 'bg-white border-neutral-300 text-neutral-700'
+                  ? 'bg-emerald-50/95 border-emerald-500/70 text-emerald-950'
+                  : 'arch-card text-slate-800 hover:bg-white'
               }`}
             >
-              <span>SR以上の初発見を自動保護</span>
-              <span className="font-mono-tech">{autoProtectSR ? 'ON' : 'OFF'}</span>
+              <div>
+                <div className="text-xs font-bold">SR以上の初発見を自動保護ロック</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  OFFでもSR以上売却+25%＆ショーケース自動展示は常に有効です
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-mono-tech font-bold shrink-0 ${
+                  autoProtectSR
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {autoProtectSR ? 'ON' : 'OFF'}
+              </span>
             </button>
           )}
 

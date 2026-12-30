@@ -18,7 +18,12 @@ export type MachineId =
   | 'industrial_plant'
   | 'centrifuge'
   | 'laser_array'
-  | 'archive_reactor';
+  | 'archive_reactor'
+  | 'gantry_crane'
+  | 'asrs_rack'
+  | 'pneumatic_network'
+  | 'crossbelt_sorter'
+  | 'fulfillment_hub';
 
 export interface MachineDefinition {
   id: MachineId;
@@ -52,12 +57,20 @@ export type UpgradeId =
   | 'centrifuge_oc_1'
   | 'laser_oc_1'
   | 'reactor_oc_1'
+  | 'gantry_oc_1'
+  | 'asrs_oc_1'
+  | 'pneumatic_oc_1'
+  | 'crossbelt_oc_1'
+  | 'fulfillment_oc_1'
   | 'buyer_route_1'
   | 'buyer_route_2'
   | 'buyer_route_3'
   | 'buyer_route_4'
   | 'buyer_route_5'
   | 'buyer_route_6'
+  | 'buyer_route_7'
+  | 'buyer_route_8'
+  | 'buyer_route_9'
   | 'global_sync_1'
   | 'global_sync_2'
   | 'global_sync_3'
@@ -127,8 +140,8 @@ export interface OfflineReport {
   hitOmega: boolean;
 }
 
-export interface SaveDataV4 {
-  version: 4;
+export interface SaveDataV5 {
+  version: 5;
   lastSavedAt: number;
   mode: GameMode;
   money: number;
@@ -166,8 +179,8 @@ export interface GameSettings {
   quality: QualityLevel;
 }
 
-export const APP_VERSION = 'v2.0.0';
-export const TOTAL_PACKS = 10_000_000_000;
+export const APP_VERSION = 'v3.0.0';
+export const TOTAL_PACKS = 1_000_000_000_000;
 export const TOTAL_CARDS = 10_000;
 export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 10;
 export const CARDS_PER_PACK = 5;
@@ -177,5 +190,5 @@ export const OMEGA_CARD_IDS: number[] = [
   10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010,
 ];
 export const OMEGA_TOTAL_COUNT = OMEGA_CARD_IDS.length;
-export const STANDARD_OMEGA_MIN = 6_500_000_000;
-export const STANDARD_OMEGA_MAX = 9_850_000_000;
+export const STANDARD_OMEGA_MIN = 150_000_000_000;
+export const STANDARD_OMEGA_MAX = 960_000_000_000;

@@ -54,9 +54,35 @@ interface LaserArrayRig {
   phase: number;
 }
 
+interface GantryCraneRig {
+  group: THREE.Group;
+  bridge: THREE.Group;
+  trolley: THREE.Group;
+  hoist: THREE.Group;
+  baseZ: number;
+  phase: number;
+}
+
+interface AsrsRackRig {
+  group: THREE.Group;
+  shuttle: THREE.Group;
+  phase: number;
+}
+
+interface PneumaticCapsule {
+  mesh: THREE.Mesh;
+  offset: number;
+}
+
+interface CrossbeltUnit {
+  group: THREE.Group;
+  trays: THREE.Mesh[];
+  side: 'back_right' | 'front_left';
+}
+
 /**
- * 7種の設備とアルバイトを白い地下空間に実体化＆稼働アニメーションさせる。
- * シュールでクリーンな工業・現実テイスト。
+ * 全15種の設備・アルバイト（T1〜T10 ＋ 超巨大物流工場重機 T11〜T15）を
+ * 38m×38m×9.2m の白い地下大ホールに実体化＆稼働アニメーションさせる。
  */
 export class AutomationProps {
   public readonly group = new THREE.Group();
@@ -76,6 +102,14 @@ export class AutomationProps {
   private reactorInnerRing!: THREE.Mesh;
   private reactorCore!: THREE.Mesh;
   private reactorBeam!: THREE.Mesh;
+  private gantryRailGroup: THREE.Group;
+  private gantryCraneRigs: GantryCraneRig[] = [];
+  private asrsRackRigs: AsrsRackRig[] = [];
+  private pneumaticGroup: THREE.Group;
+  private pneumaticCapsules: PneumaticCapsule[] = [];
+  private crossbeltUnits: CrossbeltUnit[] = [];
+  private fulfillmentGroup: THREE.Group;
+  private fulfillmentLeds: THREE.MeshStandardMaterial[] = [];
 
   private steelMat: THREE.MeshStandardMaterial;
   private whiteMat: THREE.MeshStandardMaterial;
@@ -125,19 +159,24 @@ export class AutomationProps {
     this.initCentrifuges();
     this.initLaserArrays();
     this.reactorGroup = this.initReactor();
+    this.gantryRailGroup = this.initGantryCranes();
+    this.initAsrsRacks();
+    this.pneumaticGroup = this.initPneumaticNetwork();
+    this.initCrossbeltSorters();
+    this.fulfillmentGroup = this.initFulfillmentHub();
   }
 
   /** Tier 1: 無表情な白シャツ＆黒パンツのアルバイト（最大8体） */
   private initStaff(packTexture: THREE.Texture) {
     const spots: Array<[number, number]> = [
-      [-5.2, 3.25],
-      [-5.95, 0.35],
-      [5.6, 2.05],
-      [6.0, -1.35],
-      [-4.85, -3.7],
-      [4.8, -3.85],
-      [-2.35, -5.8],
-      [2.4, -5.8],
+      [-7.6, 4.7],
+      [-8.8, 0.5],
+      [8.3, 3.0],
+      [8.9, -2.0],
+      [-7.2, -5.5],
+      [7.1, -5.7],
+      [-3.5, -8.5],
+      [3.6, -8.5],
     ];
 
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xebd0ba, roughness: 0.65 });
@@ -220,12 +259,12 @@ export class AutomationProps {
   /** Tier 2: 卓上パックカッター（最大6台） */
   private initCutters() {
     const spots: Array<[number, number, number]> = [
-      [-3.2, 5.95, 0.35],
-      [-1.5, 6.25, 0.12],
-      [0.35, 6.35, -0.08],
-      [-5.8, 5.45, 0.55],
-      [5.85, 5.0, -0.65],
-      [-4.4, 6.55, 0.2],
+      [-4.6, 8.7, 0.35],
+      [-2.1, 9.15, 0.12],
+      [0.55, 9.3, -0.08],
+      [-8.5, 7.9, 0.55],
+      [8.6, 7.3, -0.65],
+      [-6.4, 9.55, 0.2],
     ];
 
     spots.forEach(([x, z, ry], i) => {
@@ -263,12 +302,12 @@ export class AutomationProps {
   /** Tier 3: 工業用多関節開封アーム（最大6基） */
   private initArms() {
     const spots: Array<[number, number]> = [
-      [-6.6, -1.9],
-      [6.6, -2.7],
-      [-4.4, -6.3],
-      [4.4, -6.3],
-      [-6.9, 1.9],
-      [6.9, 0.9],
+      [-9.8, -2.8],
+      [9.8, -3.9],
+      [-6.4, -9.2],
+      [6.4, -9.2],
+      [-10.2, 2.8],
+      [10.2, 1.4],
     ];
 
     spots.forEach(([x, z], i) => {
@@ -325,10 +364,10 @@ export class AutomationProps {
   /** Tier 4: 山〜売却ボックス直結ベルトコンベアライン（最大4本） */
   private initConveyors() {
     const configs: Array<{ from: [number, number]; to: [number, number] }> = [
-      { from: [3.1, 3.05], to: [3.75, 5.05] },
-      { from: [4.55, -0.7], to: [8.4, 0.95] },
-      { from: [-4.55, -0.7], to: [-8.5, -0.7] },
-      { from: [0, -4.55], to: [0, -9.4] },
+      { from: [4.6, 4.6], to: [5.4, 7.7] },
+      { from: [6.8, -1.0], to: [12.4, 1.4] },
+      { from: [-6.8, -1.0], to: [-12.5, -1.0] },
+      { from: [0, -6.8], to: [0, -14.0] },
     ];
 
     const cardGeo = new THREE.BoxGeometry(0.22, 0.02, 0.3);
@@ -383,10 +422,10 @@ export class AutomationProps {
   /** Tier 5: 光学高速スキャナー（最大4基） */
   private initScanners() {
     const spots: Array<[number, number, number]> = [
-      [8.8, -2.3, -Math.PI / 2],
-      [8.8, 2.2, -Math.PI / 2],
-      [-8.8, -3.5, Math.PI / 2],
-      [-8.8, 3.1, Math.PI / 2],
+      [12.8, -3.4, -Math.PI / 2],
+      [12.8, 3.2, -Math.PI / 2],
+      [-12.8, -5.0, Math.PI / 2],
+      [-12.8, 4.5, Math.PI / 2],
     ];
 
     spots.forEach(([x, z, ry], i) => {
@@ -431,12 +470,12 @@ export class AutomationProps {
   /** Tier 6: 天井ダクト直結・大型吸引ホッパー（最大3基） */
   private initHoppers(packTexture: THREE.Texture) {
     const spots: Array<[number, number]> = [
-      [-3.2, 1.6],
-      [3.2, -1.6],
-      [-3.2, -1.6],
+      [-4.6, 2.3],
+      [4.6, -2.3],
+      [-4.6, -2.3],
     ];
 
-    const packGeo = new THREE.BoxGeometry(0.16, 0.015, 0.24);
+    const packGeo = new THREE.BoxGeometry(0.2, 0.018, 0.3);
     const packMat = new THREE.MeshStandardMaterial({
       map: packTexture,
       roughness: 0.3,
@@ -448,21 +487,21 @@ export class AutomationProps {
       g.position.set(x, 0, z);
       g.visible = false;
 
-      // 天井ダクトチューブ（高さ6.2m大ホール・4m山対応）
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.0, 16), this.steelMat);
-      pipe.position.y = 5.2;
+      // 天井ダクトチューブ（高さ9.2m大ホール・6m山対応）
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3.2, 16), this.steelMat);
+      pipe.position.y = 7.6;
       g.add(pipe);
 
       // 吸引ノズルコーン
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.64, 0.56, 16, 1, true), this.darkMat);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.85, 0.72, 16, 1, true), this.darkMat);
       nozzle.material = this.darkMat.clone();
       nozzle.material.side = THREE.DoubleSide;
-      nozzle.position.y = 3.95;
+      nozzle.position.y = 5.75;
       g.add(nozzle);
 
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.04, 10, 24), this.yellowMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.055, 10, 24), this.yellowMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = 3.69;
+      ring.position.y = 5.49;
       g.add(ring);
 
       // 吸い込まれて上昇するパック群
@@ -481,17 +520,17 @@ export class AutomationProps {
   /** Tier 7: 奥壁の産業用高速解体プラント (PLANT X-01) */
   private initPlant(): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(0.4, 0, -11.4);
+    g.position.set(0.5, 0, -16.8);
     g.visible = false;
 
-    for (const px of [-3.4, 3.4]) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 1.1), this.steelMat);
-      tower.position.set(px, 1.7, 0);
+    for (const px of [-4.8, 4.8]) {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.9, 4.4, 1.35), this.steelMat);
+      tower.position.set(px, 2.2, 0);
       tower.castShadow = true;
       g.add(tower);
 
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.16), this.yellowMat);
-      trim.position.set(px, 3.1, 0);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.16, 1.42), this.yellowMat);
+      trim.position.set(px, 4.05, 0);
       g.add(trim);
 
       for (let r = 0; r < 4; r++) {
@@ -500,16 +539,16 @@ export class AutomationProps {
           emissive: 0x38bdf8,
           emissiveIntensity: 1.4,
         });
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.04), ledMat);
-        led.position.set(px, 1.1 + r * 0.42, 0.56);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.05), ledMat);
+        led.position.set(px, 1.35 + r * 0.56, 0.7);
         g.add(led);
         this.plantLeds.push(ledMat);
       }
     }
 
     // 上部オーバーヘッドトラス
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.36, 0.72), this.darkMat);
-    bridge.position.set(0, 3.55, 0);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.44, 0.85), this.darkMat);
+    bridge.position.set(0, 4.55, 0);
     g.add(bridge);
 
     this.group.add(g);
@@ -519,10 +558,10 @@ export class AutomationProps {
   /** Tier 8: 遠心パック分離タービン（最大4基・大ホール四隅で高速回転） */
   private initCentrifuges() {
     const spots: Array<[number, number]> = [
-      [-9.2, -8.8],
-      [9.2, -8.8],
-      [-9.2, 7.6],
-      [9.2, 7.6],
+      [-13.4, -12.6],
+      [13.4, -12.6],
+      [-13.4, 11.2],
+      [13.4, 11.2],
     ];
 
     spots.forEach(([x, z], i) => {
@@ -581,38 +620,38 @@ export class AutomationProps {
     });
   }
 
-  /** Tier 9: 並列レーザー解体アレイ（最大4基・大ホール天井6.2mから山へ照射） */
+  /** Tier 9: 並列レーザー解体アレイ（最大4基・9.2m天井から山へ照射） */
   private initLaserArrays() {
     const spots: Array<[number, number]> = [
-      [-5.3, 4.2],
-      [5.3, 4.2],
-      [-5.3, -4.2],
-      [5.3, -4.2],
+      [-7.8, 6.2],
+      [7.8, 6.2],
+      [-7.8, -6.2],
+      [7.8, -6.2],
     ];
 
     spots.forEach(([x, z], i) => {
       const g = new THREE.Group();
-      g.position.set(x, 5.85, z);
+      g.position.set(x, 8.85, z);
       g.visible = false;
 
       const emitter = new THREE.Mesh(
-        new THREE.BoxGeometry(0.65, 0.34, 0.65),
+        new THREE.BoxGeometry(0.85, 0.42, 0.85),
         this.darkMat
       );
       g.add(emitter);
 
       const lens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.13, 0.18, 16),
+        new THREE.CylinderGeometry(0.24, 0.16, 0.22, 16),
         this.cyanGlowMat
       );
-      lens.position.y = -0.2;
+      lens.position.y = -0.24;
       g.add(lens);
 
       // 中央の山へ伸びる半透明レーザービーム
-      const target = new THREE.Vector3(-x, -4.2, -z);
+      const target = new THREE.Vector3(-x, -6.45, -z);
       const len = target.length();
       const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.095, len, 10, 1, true),
+        new THREE.CylinderGeometry(0.045, 0.12, len, 10, 1, true),
         new THREE.MeshBasicMaterial({
           color: 0x7dd3fc,
           transparent: true,
@@ -634,10 +673,10 @@ export class AutomationProps {
     });
   }
 
-  /** Tier 10: 地下中央アーカイブ炉（二重ジャイロリング＆黄金コア・4m山頂上空） */
+  /** Tier 10: 地下中央アーカイブ炉（二重ジャイロリング＆黄金コア・6m山頂上空） */
   private initReactor(): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(0, 4.98, 0);
+    g.position.set(0, 7.55, 0);
     g.visible = false;
 
     const goldMat = new THREE.MeshStandardMaterial({
@@ -649,19 +688,19 @@ export class AutomationProps {
     });
 
     this.reactorOuterRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.96, 0.058, 12, 48),
+      new THREE.TorusGeometry(1.35, 0.075, 12, 48),
       this.whiteMat
     );
     g.add(this.reactorOuterRing);
 
     this.reactorInnerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.72, 0.048, 12, 40),
+      new THREE.TorusGeometry(0.95, 0.055, 12, 40),
       goldMat
     );
     g.add(this.reactorInnerRing);
 
     this.reactorCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.28, 1),
+      new THREE.OctahedronGeometry(0.36, 1),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: 0xfef08a,
@@ -672,7 +711,7 @@ export class AutomationProps {
     g.add(this.reactorCore);
 
     this.reactorBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.58, 2.3, 20, 1, true),
+      new THREE.CylinderGeometry(0.22, 0.78, 3.2, 20, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xfde047,
         transparent: true,
@@ -682,8 +721,356 @@ export class AutomationProps {
         side: THREE.DoubleSide,
       })
     );
-    this.reactorBeam.position.y = -1.15;
+    this.reactorBeam.position.y = -1.6;
     g.add(this.reactorBeam);
+
+    this.group.add(g);
+    return g;
+  }
+
+  /** Tier 11: 天井走行ガントリークレーン（硬派重機・最大2基） */
+  private initGantryCranes(): THREE.Group {
+    const railGroup = new THREE.Group();
+    railGroup.visible = false;
+
+    // 天井走行Iビームレール（左右 x = ±15.6, y = 8.35）
+    for (const rx of [-15.6, 15.6]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 31.2), this.darkMat);
+      rail.position.set(rx, 8.35, 0);
+      railGroup.add(rail);
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 31.2), this.yellowMat);
+      stripe.position.set(rx, 8.18, 0);
+      railGroup.add(stripe);
+
+      // レール支持吊りロッド
+      for (const rz of [-13.5, -6.5, 0, 6.5, 13.5]) {
+        const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.14), this.steelMat);
+        hanger.position.set(rx, 8.85, rz);
+        railGroup.add(hanger);
+      }
+    }
+    this.group.add(railGroup);
+
+    const baseZs = [9.2, -9.2];
+    baseZs.forEach((baseZ, i) => {
+      const g = new THREE.Group();
+      g.visible = false;
+
+      const bridge = new THREE.Group();
+      bridge.position.set(0, 8.05, baseZ);
+      g.add(bridge);
+
+      // 二重橋形ガントリー桁（幅 31.4m）
+      for (const oz of [-0.55, 0.55]) {
+        const girder = new THREE.Mesh(new THREE.BoxGeometry(31.4, 0.52, 0.28), this.yellowMat);
+        girder.position.set(0, 0, oz);
+        bridge.add(girder);
+      }
+      for (const rx of [-15.4, 15.4]) {
+        const truck = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.58, 1.8), this.darkMat);
+        truck.position.set(rx, 0.08, 0);
+        bridge.add(truck);
+      }
+
+      // 横行トロリー＆昇降真空グラブ
+      const trolley = new THREE.Group();
+      trolley.position.set(0, -0.4, 0);
+      bridge.add(trolley);
+
+      const carriage = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 1.55), this.darkMat);
+      trolley.add(carriage);
+
+      const warnLight = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.16, 0.2, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      warnLight.position.set(0.85, -0.35, 0.55);
+      trolley.add(warnLight);
+
+      const hoist = new THREE.Group();
+      trolley.add(hoist);
+
+      for (const ox of [-0.55, 0.55]) {
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6), this.steelMat);
+        cable.position.set(ox, -1.1, 0);
+        hoist.add(cable);
+      }
+      const grab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.34, 1.25), this.steelMat);
+      grab.position.set(0, -2.25, 0);
+      hoist.add(grab);
+
+      const grabPad = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.1), this.darkMat);
+      grabPad.position.set(0, -2.46, 0);
+      hoist.add(grabPad);
+
+      this.group.add(g);
+      this.gantryCraneRigs.push({ group: g, bridge, trolley, hoist, baseZ, phase: i * 1.9 });
+    });
+
+    return railGroup;
+  }
+
+  /** Tier 12: 高速自動倉庫シャトルラック（右壁沿い多段ステンレスAS/RS・最大4塔） */
+  private initAsrsRacks() {
+    const zPositions = [-12.4, -6.4, 5.2, 11.4];
+    const toteMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.5,
+      metalness: 0.45,
+    });
+
+    zPositions.forEach((z, i) => {
+      const g = new THREE.Group();
+      g.position.set(17.4, 0, z);
+      g.visible = false;
+
+      const rackH = 7.2;
+      const rackD = 4.6;
+      const rackW = 2.0;
+
+      // 四隅の重構造支柱
+      for (const sx of [-rackW / 2, rackW / 2]) {
+        for (const sz of [-rackD / 2, rackD / 2]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, rackH, 0.14), this.darkMat);
+          post.position.set(sx, rackH / 2, sz);
+          g.add(post);
+        }
+      }
+
+      // 6段棚ビーム＆パレットコンテナ（軽量固定構成）
+      for (let tier = 0; tier < 6; tier++) {
+        const y = 0.75 + tier * 1.12;
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.09, rackD), this.steelMat);
+        shelf.position.set(0, y, 0);
+        g.add(shelf);
+
+        for (let col = -1; col <= 1; col++) {
+          if ((tier + col + i) % 4 === 0) continue; // 一部空きベイでリアルな稼働感
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.68, 1.12), toteMat);
+          box.position.set(0.12, y + 0.38, col * 1.38);
+          g.add(box);
+
+          const label = new THREE.Mesh(
+            new THREE.BoxGeometry(0.03, 0.14, 0.42),
+            tier % 2 === 0 ? this.yellowMat : this.whiteMat
+          );
+          label.position.set(-0.62, y + 0.42, col * 1.38);
+          g.add(label);
+        }
+      }
+
+      // 高速昇降・水平往復シャトル台車
+      const shuttle = new THREE.Group();
+      shuttle.position.set(-rackW / 2 - 0.38, 2.0, 0);
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.18, rackH, 0.22), this.yellowMat);
+      mast.position.set(-0.18, rackH / 2, 0);
+      g.add(mast);
+
+      const car = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.56, 1.25), this.darkMat);
+      shuttle.add(car);
+      const carLed = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.85), this.cyanGlowMat);
+      carLed.position.set(0, 0.24, 0);
+      shuttle.add(carLed);
+
+      g.add(shuttle);
+      this.group.add(g);
+      this.asrsRackRigs.push({ group: g, shuttle, phase: i * 1.35 });
+    });
+  }
+
+  /** Tier 13: 環状空圧輸送パイプ網（大ホール上空外周を一周） */
+  private initPneumaticNetwork(): THREE.Group {
+    const g = new THREE.Group();
+    g.visible = false;
+
+    const r = 15.2;
+    const y = 6.9;
+    const pipeMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.22,
+      metalness: 0.45,
+      transparent: true,
+      opacity: 0.48,
+    });
+
+    // 4辺の水平空圧パイプ
+    const segments: Array<[number, number, number, number, number]> = [
+      [0, y, -r, r * 2, Math.PI / 2],
+      [0, y, r, r * 2, Math.PI / 2],
+      [-r, y, 0, r * 2, 0],
+      [r, y, 0, r * 2, 0],
+    ];
+    for (const [px, py, pz, len, rx] of segments) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, len, 12, 1, true), pipeMat);
+      pipe.position.set(px, py, pz);
+      if (rx === 0) {
+        pipe.rotation.x = Math.PI / 2;
+      } else {
+        pipe.rotation.z = Math.PI / 2;
+      }
+      g.add(pipe);
+
+      // フランジリング
+      for (const d of [-len * 0.38, -len * 0.14, len * 0.14, len * 0.38]) {
+        const flange = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.045, 6, 16), this.darkMat);
+        if (rx === 0) {
+          flange.position.set(px, py, pz + d);
+        } else {
+          flange.rotation.y = Math.PI / 2;
+          flange.position.set(px + d, py, pz);
+        }
+        g.add(flange);
+      }
+    }
+
+    // 四隅ジョイントボックス
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const joint = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), this.darkMat);
+        joint.position.set(sx * r, y, sz * r);
+        g.add(joint);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.14, 1.02), this.yellowMat);
+        cap.position.set(sx * r, y + 0.45, sz * r);
+        g.add(cap);
+      }
+    }
+
+    // 高速周回カプセル（28個）
+    const capGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.72, 8);
+    capGeo.rotateZ(Math.PI / 2);
+    for (let i = 0; i < 28; i++) {
+      const m = new THREE.Mesh(capGeo, i % 3 === 0 ? this.yellowMat : this.cyanGlowMat);
+      g.add(m);
+      this.pneumaticCapsules.push({ mesh: m, offset: i / 28 });
+    }
+
+    this.group.add(g);
+    return g;
+  }
+
+  /** Tier 14: 超大型クロスベルト仕分け網（最大2ユニット＝L字×2で完全4辺ループ化） */
+  private initCrossbeltSorters() {
+    const r = 15.4;
+    const y = 1.35;
+    const trayGeo = new THREE.BoxGeometry(0.55, 0.09, 0.72);
+
+    const buildLine = (parent: THREE.Group, x: number, z: number, len: number, alongX: boolean) => {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? len : 1.08, 0.22, alongX ? 1.08 : len),
+        this.steelMat
+      );
+      rail.position.set(x, y, z);
+      parent.add(rail);
+
+      const belt = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? len : 0.82, 0.06, alongX ? 0.82 : len),
+        this.darkMat
+      );
+      belt.position.set(x, y + 0.13, z);
+      parent.add(belt);
+
+      // 支持脚
+      for (const d of [-len * 0.36, -len * 0.12, len * 0.12, len * 0.36]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, y, 0.18), this.darkMat);
+        leg.position.set(alongX ? x + d : x, y / 2, alongX ? z : z + d);
+        parent.add(leg);
+      }
+
+      // 光学読取アーチゲート（中央）
+      const arch = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? 0.65 : 1.48, 1.35, alongX ? 1.48 : 0.65),
+        this.whiteMat
+      );
+      arch.position.set(x, y + 0.75, z);
+      parent.add(arch);
+      const archStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? 0.7 : 1.54, 0.16, alongX ? 1.54 : 0.7),
+        this.yellowMat
+      );
+      archStripe.position.set(x, y + 1.28, z);
+      parent.add(archStripe);
+    };
+
+    (['back_right', 'front_left'] as const).forEach((side) => {
+      const g = new THREE.Group();
+      g.visible = false;
+
+      if (side === 'back_right') {
+        buildLine(g, 0, -r, r * 2, true);
+        buildLine(g, r, 0, r * 2, false);
+      } else {
+        buildLine(g, 0, r, r * 2, true);
+        buildLine(g, -r, 0, r * 2, false);
+      }
+
+      const trays: THREE.Mesh[] = [];
+      for (let i = 0; i < 20; i++) {
+        const t = new THREE.Mesh(trayGeo, i % 2 === 0 ? this.yellowMat : this.cyanGlowMat);
+        t.userData.offset = i / 20;
+        g.add(t);
+        trays.push(t);
+      }
+
+      this.group.add(g);
+      this.crossbeltUnits.push({ group: g, trays, side });
+    });
+  }
+
+  /** Tier 15: 統合フルフィルメント司令中枢（四隅司令パイロン塔＋天井重構造ボックス・トラス） */
+  private initFulfillmentHub(): THREE.Group {
+    const g = new THREE.Group();
+    g.visible = false;
+
+    const c = 16.4;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const pylon = new THREE.Group();
+        pylon.position.set(sx * c, 0, sz * c);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 8.9, 2.2), this.darkMat);
+        base.position.y = 4.45;
+        pylon.add(base);
+
+        // 垂直高速シュート（ステンレス管）
+        const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.6, 12), this.steelMat);
+        chute.position.set(-sx * 1.15, 4.3, -sz * 1.15);
+        pylon.add(chute);
+
+        // イエロー警告帯
+        for (const by of [1.2, 4.6, 8.2]) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 2.3), this.yellowMat);
+          band.position.y = by;
+          pylon.add(band);
+        }
+
+        // 明滅テレメトリ盤面
+        for (let l = 0; l < 5; l++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 1.5,
+          });
+          const led = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 2.26), mat);
+          led.position.y = 2.0 + l * 1.1;
+          pylon.add(led);
+          this.fulfillmentLeds.push(mat);
+        }
+
+        g.add(pylon);
+      }
+    }
+
+    // 天井外周の重構造スチールボックス・トラス（y = 8.92）
+    for (const s of [-1, 1]) {
+      const beamX = new THREE.Mesh(new THREE.BoxGeometry(c * 2, 0.42, 0.55), this.darkMat);
+      beamX.position.set(0, 8.92, s * c);
+      g.add(beamX);
+
+      const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, c * 2), this.darkMat);
+      beamZ.position.set(s * c, 8.92, 0);
+      g.add(beamZ);
+    }
 
     this.group.add(g);
     return g;
@@ -716,6 +1103,19 @@ export class AutomationProps {
       r.group.visible = i < (machines.laser_array ?? 0);
     });
     this.reactorGroup.visible = (machines.archive_reactor ?? 0) > 0;
+    const gantryCount = machines.gantry_crane ?? 0;
+    this.gantryRailGroup.visible = gantryCount > 0;
+    this.gantryCraneRigs.forEach((r, i) => {
+      r.group.visible = i < gantryCount;
+    });
+    this.asrsRackRigs.forEach((r, i) => {
+      r.group.visible = i < (machines.asrs_rack ?? 0);
+    });
+    this.pneumaticGroup.visible = (machines.pneumatic_network ?? 0) > 0;
+    this.crossbeltUnits.forEach((r, i) => {
+      r.group.visible = i < (machines.crossbelt_sorter ?? 0);
+    });
+    this.fulfillmentGroup.visible = (machines.fulfillment_hub ?? 0) > 0;
   }
 
   public update(elapsed: number, paused = false) {
@@ -772,7 +1172,7 @@ export class AutomationProps {
         const ang = u * Math.PI * 5 + idx * 1.25;
         p.position.set(
           Math.cos(ang) * radius,
-          1.95 + u * 1.75,
+          3.4 + u * 2.1,
           Math.sin(ang) * radius
         );
         p.rotation.set(u * 6, ang, u * 4);
@@ -812,6 +1212,81 @@ export class AutomationProps {
       this.reactorCore.rotation.x = t * 1.3;
       const bm = this.reactorBeam.material as THREE.MeshBasicMaterial;
       bm.opacity = paused ? 0.05 : 0.14 + 0.08 * Math.sin(t * 5.0);
+    }
+
+    // T11 天井走行ガントリークレーン
+    for (const gc of this.gantryCraneRigs) {
+      if (!gc.group.visible) continue;
+      gc.bridge.position.z = gc.baseZ + Math.sin(t * 0.45 + gc.phase) * 2.2;
+      gc.trolley.position.x = Math.sin(t * 0.72 + gc.phase * 1.3) * 10.5;
+      gc.hoist.position.y = -0.35 - (0.5 + 0.5 * Math.sin(t * 1.15 + gc.phase)) * 1.45;
+    }
+
+    // T12 高速自動倉庫シャトルラック
+    for (const rack of this.asrsRackRigs) {
+      if (!rack.group.visible) continue;
+      rack.shuttle.position.y = 1.0 + (0.5 + 0.5 * Math.sin(t * 1.45 + rack.phase)) * 5.4;
+      rack.shuttle.position.z = Math.sin(t * 0.95 + rack.phase * 0.7) * 1.65;
+    }
+
+    // T13 環状空圧輸送パイプ網
+    if (this.pneumaticGroup.visible) {
+      const r = 15.2;
+      const y = 6.9;
+      for (const cap of this.pneumaticCapsules) {
+        const u = (cap.offset + t * 0.16) % 1;
+        const p = u * 4;
+        if (p < 1) {
+          cap.mesh.position.set(-r + p * r * 2, y, -r);
+          cap.mesh.rotation.y = 0;
+        } else if (p < 2) {
+          cap.mesh.position.set(r, y, -r + (p - 1) * r * 2);
+          cap.mesh.rotation.y = Math.PI / 2;
+        } else if (p < 3) {
+          cap.mesh.position.set(r - (p - 2) * r * 2, y, r);
+          cap.mesh.rotation.y = 0;
+        } else {
+          cap.mesh.position.set(-r, y, r - (p - 3) * r * 2);
+          cap.mesh.rotation.y = Math.PI / 2;
+        }
+      }
+    }
+
+    // T14 超大型クロスベルト仕分け網
+    for (const cb of this.crossbeltUnits) {
+      if (!cb.group.visible) continue;
+      const r = 15.4;
+      const y = 1.54;
+      for (const tr of cb.trays) {
+        const u = ((tr.userData.offset as number) + t * 0.22) % 1;
+        const seg = u * 2;
+        if (cb.side === 'back_right') {
+          if (seg < 1) {
+            tr.position.set(-r + seg * r * 2, y, -r);
+            tr.rotation.y = Math.PI / 2;
+          } else {
+            tr.position.set(r, y, -r + (seg - 1) * r * 2);
+            tr.rotation.y = 0;
+          }
+        } else {
+          if (seg < 1) {
+            tr.position.set(r - seg * r * 2, y, r);
+            tr.rotation.y = Math.PI / 2;
+          } else {
+            tr.position.set(-r, y, r - (seg - 1) * r * 2);
+            tr.rotation.y = 0;
+          }
+        }
+      }
+    }
+
+    // T15 統合フルフィルメント司令中枢テレメトリLED
+    if (this.fulfillmentGroup.visible) {
+      this.fulfillmentLeds.forEach((mat, idx) => {
+        const wave = Math.sin(t * 5.2 + idx * 0.75);
+        mat.emissiveIntensity = paused ? 0.3 : wave > 0 ? 1.9 : 0.45;
+        mat.emissive.set(paused ? 0xfacc15 : idx % 3 === 0 ? 0xfacc15 : 0x38bdf8);
+      });
     }
   }
 }

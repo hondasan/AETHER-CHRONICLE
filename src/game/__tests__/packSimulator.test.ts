@@ -9,12 +9,12 @@ import {
   TOTAL_PACKS,
 } from '../../types/game';
 
-describe('packSimulator & 100億パック完全ランダム OMEGA 封入保証', () => {
-  it('TOTAL_PACKS が 10,000,000,000 で、53bit createOmegaPackIndex は常に 1..10,000,000,000 の範囲', () => {
-    expect(TOTAL_PACKS).toBe(10_000_000_000);
+describe('packSimulator & 1兆パック完全ランダム OMEGA 封入保証', () => {
+  it('TOTAL_PACKS が 1,000,000,000,000 で、53bit createOmegaPackIndex は常に 1..1,000,000,000,000 の範囲', () => {
+    expect(TOTAL_PACKS).toBe(1_000_000_000_000);
     const rng = new SeededRng(123456);
     let sawBelowStd = false;
-    let sawAbove5B = false;
+    let sawAbove500B = false;
     for (let i = 0; i < 400; i++) {
       const idx = createOmegaPackIndex(
         'random',
@@ -26,10 +26,10 @@ describe('packSimulator & 100億パック完全ランダム OMEGA 封入保証',
       expect(idx).toBeGreaterThanOrEqual(1);
       expect(idx).toBeLessThanOrEqual(TOTAL_PACKS);
       if (idx < STANDARD_OMEGA_MIN) sawBelowStd = true;
-      if (idx > 5_000_000_000) sawAbove5B = true;
+      if (idx > 500_000_000_000) sawAbove500B = true;
     }
     expect(sawBelowStd).toBe(true);
-    expect(sawAbove5B).toBe(true);
+    expect(sawAbove500B).toBe(true);
   });
 
   it('5枚目確定枠にUC以上が出現し、単発開封で omegaPackIndex 到達時のみ OMEGA (#10000) が排出される', () => {
@@ -95,8 +95,8 @@ describe('packSimulator & 100億パック完全ランダム OMEGA 封入保証',
     expect(median).toBeLessThan(18_000);
   });
 
-  it('毎秒10億パック規模の超高速バッチ開封でも omegaPackIndex を絶対に飛び越えない', () => {
-    const omegaPackIndex = 7_234_567_891;
+  it('毎秒100億パック規模の超高速バッチ開封でも omegaPackIndex を絶対に飛び越えない', () => {
+    const omegaPackIndex = 723_456_789_123;
     let opened = 0;
     let rngState = 987654321;
     const discovered = new Set<number>();
@@ -104,9 +104,9 @@ describe('packSimulator & 100億パック完全ランダム OMEGA 封入保証',
     const discoveredFinishes: Record<number, number> = {};
     let hitOmega = false;
 
-    for (let step = 0; step < 15; step++) {
+    for (let step = 0; step < 80; step++) {
       const res = simulatePackBatch({
-        requestedPacks: 1_000_000_000,
+        requestedPacks: 10_000_000_000,
         openedPacks: opened,
         omegaPackIndex,
         omegaAlreadyPulled: false,

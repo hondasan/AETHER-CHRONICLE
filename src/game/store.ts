@@ -22,7 +22,7 @@ import {
   type OfflineReport,
   type OmegaArchiveData,
   type QualityLevel,
-  type SaveDataV4,
+  type SaveDataV5,
   type ScreenMode,
   type ToastItem,
   type UpgradeId,
@@ -36,7 +36,7 @@ import {
 import { pullSinglePack, simulatePackBatch } from './packSimulator';
 import { createOmegaPackIndex, SeededRng } from './rng';
 
-const SAVE_KEY = 'pack0001_save_v4';
+const SAVE_KEY = 'pack0001_save_v5';
 const OMEGA_ARCHIVE_KEY = 'pack0001_omega_archive_v1';
 
 function countBits10(mask: number): number {
@@ -107,6 +107,11 @@ function emptyMachines(): Record<MachineId, number> {
     centrifuge: 0,
     laser_array: 0,
     archive_reactor: 0,
+    gantry_crane: 0,
+    asrs_rack: 0,
+    pneumatic_network: 0,
+    crossbelt_sorter: 0,
+    fulfillment_hub: 0,
   };
 }
 
@@ -281,9 +286,9 @@ function makeToast(
   };
 }
 
-function serializeState(s: GameState): SaveDataV4 {
+function serializeState(s: GameState): SaveDataV5 {
   return {
-    version: 4,
+    version: 5,
     lastSavedAt: Date.now(),
     mode: s.mode,
     money: s.money,
@@ -315,12 +320,12 @@ function serializeState(s: GameState): SaveDataV4 {
   };
 }
 
-function loadRawSave(): SaveDataV4 | null {
+function loadRawSave(): SaveDataV5 | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SaveDataV4;
-    if (!parsed || parsed.version !== 4) return null;
+    const parsed = JSON.parse(raw) as SaveDataV5;
+    if (!parsed || parsed.version !== 5) return null;
     return parsed;
   } catch {
     return null;
@@ -360,7 +365,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   openedPacks: 0,
   manualOpenedPacks: 0,
   autoOpenedPacks: 0,
-  omegaPackIndex: 5_000_000_000,
+  omegaPackIndex: 500_000_000_000,
   targetOmegaCardId: OMEGA_CARD_ID,
   omegaPending: false,
   omegaAlreadyPulled: false,
@@ -375,7 +380,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   rngState: 0x20261229,
   machines: emptyMachines(),
   upgrades: [],
-  autoProtectSR: true,
+  autoProtectSR: false,
   discovered: [],
   discoveredFoil: [],
   discoveredFinishes: {},
@@ -421,7 +426,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       openedPacks: saved.openedPacks ?? 0,
       manualOpenedPacks: saved.manualOpenedPacks ?? 0,
       autoOpenedPacks: saved.autoOpenedPacks ?? 0,
-      omegaPackIndex: saved.omegaPackIndex ?? 5_000_000_000,
+      omegaPackIndex: saved.omegaPackIndex ?? 500_000_000_000,
       lastSavedAt: saved.lastSavedAt ?? Date.now(),
       targetOmegaCardId:
         saved.targetOmegaCardId && isOmegaCardId(saved.targetOmegaCardId)
@@ -437,7 +442,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       rngState: saved.rngState ?? 0x20261229,
       machines: { ...emptyMachines(), ...(saved.machines ?? {}) },
       upgrades: saved.upgrades ?? [],
-      autoProtectSR: saved.autoProtectSR ?? true,
+      autoProtectSR: saved.autoProtectSR ?? false,
       discovered: saved.discovered ?? [],
       discoveredFoil: saved.discoveredFoil ?? [],
       discoveredFinishes: finishes,
@@ -495,7 +500,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       rngState: rng.state,
       machines: emptyMachines(),
       upgrades: [],
-      autoProtectSR: true,
+      autoProtectSR: false,
       discovered: [],
       discoveredFoil: [],
       discoveredFinishes: {},
@@ -756,6 +761,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     const nextFinishes = { ...s.discoveredFinishes };
     const nextCounts = { ...s.countsByCard };
     const nextRarity = { ...s.rarityCounts };
+    const nextShowcase = [...s.showcase];
+    const nextShowcaseFoil = [...s.showcaseFoil];
+    const nextShowcaseFinish = [...s.showcaseFinish];
+    const hasAutoAppraisal = s.upgrades.includes('auto_protect_sr');
+    let showcaseChanged = false;
     const newToasts: ToastItem[] = [];
     let addVar = 0;
     let addErr = 0;
@@ -771,6 +781,22 @@ export const useGameStore = create<GameState>((set, get) => ({
         card.isNew = true;
         if (def.rarity !== 'OMEGA') {
           card.firstDiscoveryBonus = computeFirstDiscoveryBonus(card.sellPrice);
+        }
+        // 「SR以上オート鑑定＆保護」導入時は、手動初発見のSR以上をショーケース空き枠へ自動展示
+        const isSrPlus =
+          def.rarity === 'SR' ||
+          def.rarity === 'SSR' ||
+          def.rarity === 'UR' ||
+          def.rarity === 'LR' ||
+          def.rarity === 'SEC';
+        if (hasAutoAppraisal && isSrPlus && !nextShowcase.includes(card.cardId)) {
+          const emptyIdx = nextShowcase.findIndex((v) => v === null);
+          if (emptyIdx >= 0) {
+            nextShowcase[emptyIdx] = card.cardId;
+            nextShowcaseFoil[emptyIdx] = card.isFoil;
+            nextShowcaseFinish[emptyIdx] = card.finish;
+            showcaseChanged = true;
+          }
         }
       } else {
         card.isNew = false;
@@ -821,6 +847,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       countsByCard: nextCounts,
       rarityCounts: nextRarity,
       rngState: rng.state,
+      ...(showcaseChanged
+        ? {
+            showcase: nextShowcase,
+            showcaseFoil: nextShowcaseFoil,
+            showcaseFinish: nextShowcaseFinish,
+          }
+        : {}),
       currentHand: cards,
       manualPhase: isOmega ? 'omega_climax' : 'revealed',
       omegaAlreadyPulled: isOmega ? true : s.omegaAlreadyPulled,
@@ -1218,8 +1251,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   importSaveJson: (json) => {
     try {
-      const parsed = JSON.parse(json) as SaveDataV4;
-      if (!parsed || parsed.version !== 4) return false;
+      const parsed = JSON.parse(json) as SaveDataV5;
+      if (!parsed || parsed.version !== 5) return false;
       localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
       get().initFromStorage();
       get().continueGame();
@@ -1250,6 +1283,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       playTimeSeconds: 0,
       machines: emptyMachines(),
       upgrades: [],
+      autoProtectSR: false,
       discovered: [],
       discoveredFoil: [],
       discoveredFinishes: {},
