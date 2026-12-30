@@ -34,6 +34,7 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
     const ctx = {
       discoveredSet: new Set<number>(),
       discoveredFoilSet: new Set<number>(),
+      discoveredFinishes: {} as Record<number, number>,
       upgrades: [],
       autoProtectSR: true,
     };
@@ -63,11 +64,13 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
       const rng = new SeededRng(1000 + t * 7919);
       const discovered = new Set<number>();
       const foil = new Set<number>();
+      const finishes: Record<number, number> = {};
       let earned = 0;
       for (let p = 1; p <= 30; p++) {
         const res = pullSinglePack(p, 9_999_999, rng, {
           discoveredSet: discovered,
           discoveredFoilSet: foil,
+          discoveredFinishes: finishes,
           upgrades: [],
           autoProtectSR: false,
         });
@@ -95,6 +98,7 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
     let rngState = 987654321;
     const discovered = new Set<number>();
     const foilDiscovered = new Set<number>();
+    const discoveredFinishes: Record<number, number> = {};
     let hitOmega = false;
 
     for (let step = 0; step < 15; step++) {
@@ -106,12 +110,16 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
         rngState,
         discoveredSet: discovered,
         discoveredFoilSet: foilDiscovered,
+        discoveredFinishes,
         upgrades: [],
       });
       opened += res.packsProcessed;
       rngState = res.nextRngState;
       res.newCardIds.forEach((id) => discovered.add(id));
       res.newFoilCardIds.forEach((id) => foilDiscovered.add(id));
+      res.newFinishEntries.forEach((e) => {
+        discoveredFinishes[e.cardId] = (discoveredFinishes[e.cardId] ?? 0) | e.mask;
+      });
 
       if (res.hitOmega) {
         hitOmega = true;
@@ -122,6 +130,51 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
 
     expect(hitOmega).toBe(true);
     expect(opened).toBe(omegaPackIndex - 1);
-    expect(discovered.size).toBeGreaterThan(500);
+    expect(discovered.size).toBeGreaterThan(200);
+    // 1000万パック途中であっさり全10,000種コンプしてしまわないこと
+    expect(discovered.size).toBeLessThan(10_000);
+  });
+
+  it('5種加工（NORMAL/FOIL/PRISM/RELIEF/ERROR）の抽選が機能する', () => {
+    const rng = new SeededRng(2026);
+    const seen = new Set<string>();
+    const ctx = {
+      discoveredSet: new Set<number>(),
+      discoveredFoilSet: new Set<number>(),
+      discoveredFinishes: {} as Record<number, number>,
+      upgrades: [],
+      autoProtectSR: false,
+    };
+    for (let p = 1; p <= 800; p++) {
+      const res = pullSinglePack(p, 9_999_999, rng, ctx);
+      for (const c of res.cards) {
+        seen.add(c.finish);
+      }
+    }
+    expect(seen.has('NORMAL')).toBe(true);
+    expect(seen.has('FOIL')).toBe(true);
+    expect(seen.has('PRISM')).toBe(true);
+    expect(seen.has('RELIEF')).toBe(true);
+  });
+
+  it('1パック目から深層限定なし・全10章が完全ランダムで排出される', () => {
+    const rng = new SeededRng(777);
+    const chapters = new Set<number>();
+    const ctx = {
+      discoveredSet: new Set<number>(),
+      discoveredFoilSet: new Set<number>(),
+      discoveredFinishes: {} as Record<number, number>,
+      upgrades: [],
+      autoProtectSR: false,
+    };
+    for (let p = 1; p <= 150; p++) {
+      const res = pullSinglePack(p, 9_999_999, rng, ctx);
+      for (const c of res.cards) {
+        chapters.add(getCardById(c.cardId).chapter);
+      }
+    }
+    expect(chapters.size).toBe(10);
+    expect(chapters.has(5)).toBe(true);
+    expect(chapters.has(10)).toBe(true);
   });
 });

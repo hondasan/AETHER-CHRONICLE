@@ -449,7 +449,7 @@ const EXTRA_OMEGA_SPECS: Array<HandcraftedSpec & { omegaCode: string }> = [
     nameJa: '紅蝕の審判姫・アヴァロンゼロ', nameEn: 'AVALON ZERO, CRIMSON VERDICT',
     rarity: 'OMEGA', attribute: 'CALAMITY', category: 'CREATURE', tribeJa: '紅蝕神姫 / 超越体',
     cost: 0, atk: 9999, def: 9999,
-    flavorJa: '焼けた戦場に降り立った彼女が一閃すれば、敗北も勝利も equally 黄金の塵へ還る。',
+    flavorJa: '焼けた戦場に降り立った彼女が一閃すれば、敗北も勝利も等しく黄金の塵へ還る。',
     artPath: 'assets/cards/omega_009.webp', sigilId: 98, frameVariant: 8, isUniqueSerial: true,
   },
   {
@@ -490,7 +490,11 @@ export function buildOmegaCards(): CardDefinition[] {
       cost: s.cost,
       atk: s.atk,
       def: s.def,
-      flavorJa: s.flavorJa.replace(' equally ', '等しく'),
+      flavorJa: s.flavorJa,
+      eraJa: '星暦 9999年・終焉原典',
+      sourceJa: '原典書庫・第零封函',
+      secretNoteJa: `「${s.nameJa}」が記された頁の反対側には、まだ名前のない次の世界の星図が描かれている。`,
+      relatedIds: [10000, ((s.id - 10000) % 9 + 1) * 1000],
       basePrice: rarityMeta.basePrice,
       artPath: s.artPath,
       isUniqueSerial: true,
@@ -514,11 +518,52 @@ export function buildOmegaCards(): CardDefinition[] {
 }
 
 export function buildSpecialCards(): CardDefinition[] {
+  const secretNotes: Record<number, string> = {
+    10000: '「零式は最初の記録にあらず。前の星暦が閉じた瞬間に、唯一書き残された栞である。」',
+    1000: 'アビサルレクスは太陽を喰らったのではない。暴走した白い光から地上を隠したのだ。',
+    2000: 'セラフィナの十二光輪のうち、最後の一枚は彼女自身の手で封印され鐘楼の底へ沈められた。',
+    3000: 'ダイソンヴァルキリアの設計者ノアは、彼女の視線を宇宙ではなく「地底中央」へ向けた。',
+    4000: 'イグニマハの炎は破壊ではなく滅菌だった。灰の下に眠る古い種子は今も脈打っている。',
+    5000: 'クロノスアークの天球儀には、公式星暦に記されていない「失われた百年」の歯車が隠されている。',
+    6000: '第十三章の最終頁には、読者の名前ではなく「次に生まれる星の名前」が記される。',
+    7000: '聖骸大剣が砕いたのは敵の鎧ではなく、この世界を囲っていた最初の境界壁だった。',
+    8000: 'シンギュラリティ・ゼロは永久機関ではない。未来の星暦から少しずつ時間を借りている。',
+    9000: 'ヴァルグレイルの戟が鳴るとき、敵だった者も友だった者も同じひとつの空を見上げた。',
+  };
+
+  const chapterSources = [
+    '',
+    '創世回廊・第一石板',
+    '水没聖堂・鐘楼記録',
+    '聖都公文書館・白亜書簡',
+    '機巧院・ノア設計草稿',
+    '灰燼戦線・従軍日誌',
+    '星暦観測塔・観測手記',
+    '鏡界書庫・第十三章断片',
+    '軌道防衛本部・極秘ログ',
+    '紅蝕戦役・終戦証言集',
+    '原典書庫・最終余白',
+  ];
+
+  const relatedMap: Record<number, number[]> = {
+    10000: [1000, 2000, 5000],
+    1000: [975, 2000, 6000],
+    2000: [974, 1000, 3974],
+    3000: [5975, 6974, 8000],
+    4000: [7974, 8975, 9000],
+    5000: [9971, 9972, 10000],
+    6000: [1000, 2975, 1974],
+    7000: [2000, 4975, 9000],
+    8000: [3000, 6974, 7975],
+    9000: [4000, 8975, 10000],
+  };
+
   return HANDCRAFTED_SPECS.map((s) => {
     const chapter = Math.ceil(s.id / 1000);
     const indexInChapter = ((s.id - 1) % 1000) + 1;
     const attrMeta = ATTRIBUTE_META[s.attribute];
     const rarityMeta = RARITY_META[s.rarity];
+    const eraYear = 120 + (chapter - 1) * 980 + ((s.id * 37) % 450);
     return {
       id: s.id,
       chapter,
@@ -533,6 +578,12 @@ export function buildSpecialCards(): CardDefinition[] {
       atk: s.atk,
       def: s.def,
       flavorJa: s.flavorJa,
+      eraJa: `星暦 ${String(Math.min(9999, eraYear)).padStart(4, '0')}年`,
+      sourceJa: chapterSources[chapter],
+      secretNoteJa:
+        secretNotes[s.id] ??
+        `「……${chapterSources[chapter]}の余白に記された年は${Math.min(9999, eraYear)}年ではなく、書き換え後の数値らしい。」`,
+      relatedIds: relatedMap[s.id] ?? [chapter * 1000, ((chapter % 9) + 1) * 1000],
       basePrice: rarityMeta.basePrice,
       artPath: s.artPath,
       isUniqueSerial: s.isUniqueSerial,

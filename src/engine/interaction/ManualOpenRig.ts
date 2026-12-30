@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getCardById, isOmegaCardId } from '../../data/cardCatalog';
 import { RARITY_META, RARITY_TIER, type PulledCard } from '../../types/card';
-import { createCardHoloMaterial, getCardBackTexture } from '../cards/CardHoloShader';
+import { createCardHoloMaterial, finishToShaderType, getCardBackTexture } from '../cards/CardHoloShader';
 import { getCardTexture } from '../cards/CardTextureCompositor';
 
 interface HandCardMesh {
@@ -492,7 +492,15 @@ export class ManualOpenRig {
     } else {
       const hasHigh = cards.some((c) => {
         const r = getCardById(c.cardId).rarity;
-        return r === 'SR' || r === 'SSR' || r === 'UR' || r === 'LR' || r === 'SEC';
+        return (
+          r === 'SR' ||
+          r === 'SSR' ||
+          r === 'UR' ||
+          r === 'LR' ||
+          r === 'SEC' ||
+          c.finish === 'ERROR' ||
+          c.finish === 'RELIEF'
+        );
       });
       this.cb.onPlayBurst(burstPos, hasHigh ? 32 : 16, hasHigh ? 0xfacc15 : 0x7dd3fc, hasHigh ? 3.0 : 2.2);
       this.mode = 'revealed';
@@ -509,11 +517,12 @@ export class ManualOpenRig {
 
     cards.forEach((pulled, idx) => {
       const def = getCardById(pulled.cardId);
-      const tex = getCardTexture(pulled.cardId, pulled.isFoil, pulled.serial);
+      const tex = getCardTexture(pulled.cardId, pulled.finish, pulled.serial);
       const frontMat = createCardHoloMaterial({
         texture: tex,
         rarityTier: RARITY_TIER[def.rarity],
         isFoil: pulled.isFoil,
+        finishType: finishToShaderType(pulled.finish),
       });
 
       const grp = new THREE.Group();

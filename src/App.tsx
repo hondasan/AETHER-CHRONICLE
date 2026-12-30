@@ -17,6 +17,7 @@ export function App() {
   const engineRef = useRef<FacilityEngine | null>(null);
 
   const screen = useGameStore((s) => s.screen);
+  const omegaModalOpen = useGameStore((s) => s.omegaModalOpen);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
   const initFromStorage = useGameStore((s) => s.initFromStorage);
 
@@ -61,8 +62,8 @@ export function App() {
         </>
       )}
 
-      {/* クリア証明書＆3D鑑賞エンディング */}
-      {screen === 'cleared' && <EndingScreen />}
+      {/* クリア証明書＆3D鑑賞（継続／終了選択対応） */}
+      {(screen === 'cleared' || omegaModalOpen) && <EndingScreen />}
 
       {/* 超ウルトラレア図鑑（タイトル・クリア画面などどこからでも開ける） */}
       <OmegaDexModal />

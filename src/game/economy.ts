@@ -1,6 +1,6 @@
 import { TOTAL_CARDS, type MachineId, type UpgradeId } from '../types/game';
 import { MACHINE_MAP } from '../data/upgrades';
-import { RARITY_META, type Rarity } from '../types/card';
+import { FINISH_META, RARITY_META, type CardFinish, type Rarity } from '../types/card';
 
 export const FOIL_PRICE_MULTIPLIER = 3.0;
 export const FIRST_DISCOVERY_BONUS_MULTIPLIER = 0.5; // 初発見ボーナスは売却時に +50%
@@ -101,11 +101,36 @@ export function getFoilRateBonus(
   discoveredCount: number,
   upgrades: readonly UpgradeId[]
 ): number {
-  let bonus = Math.min(1, discoveredCount / TOTAL_CARDS) * 0.04; // 図鑑コンプで最大 +4%
+  let bonus = Math.min(1, discoveredCount / TOTAL_CARDS) * 0.04;
   if (upgrades.includes('foil_light_1')) bonus += 0.05;
   if (upgrades.includes('foil_light_2')) bonus += 0.08;
   if (upgrades.includes('foil_light_3')) bonus += 0.1;
   return bonus;
+}
+
+export function getFinishRates(
+  rarity: Rarity,
+  discoveredCount: number,
+  upgrades: readonly UpgradeId[]
+): { ERROR: number; RELIEF: number; PRISM: number; FOIL: number; NORMAL: number } {
+  if (rarity === 'OMEGA') {
+    return { ERROR: 0, RELIEF: 1, PRISM: 0, FOIL: 0, NORMAL: 0 };
+  }
+  const meta = RARITY_META[rarity];
+  const bonus = getFoilRateBonus(discoveredCount, upgrades);
+
+  const errorRate = Math.min(0.0012, 0.0005 + bonus * 0.0025);
+  const reliefRate = Math.min(0.18, meta.reliefRate + bonus * 0.12);
+  const prismRate = Math.min(0.28, meta.prismRate + bonus * 0.25);
+  const foilRate = Math.min(0.75, meta.foilRate + bonus * 0.65);
+
+  const used = Math.min(0.99, errorRate + reliefRate + prismRate + foilRate);
+  const scale = used < errorRate + reliefRate + prismRate + foilRate ? used / (errorRate + reliefRate + prismRate + foilRate) : 1;
+  const e = errorRate * scale;
+  const rl = reliefRate * scale;
+  const pr = prismRate * scale;
+  const f = foilRate * scale;
+  return { ERROR: e, RELIEF: rl, PRISM: pr, FOIL: f, NORMAL: Math.max(0, 1 - (e + rl + pr + f)) };
 }
 
 export function getEffectiveFoilRate(
@@ -113,22 +138,27 @@ export function getEffectiveFoilRate(
   discoveredCount: number,
   upgrades: readonly UpgradeId[]
 ): number {
-  const base = RARITY_META[rarity].foilRate;
-  if (base >= 1) return 1;
-  return Math.min(0.95, base + getFoilRateBonus(discoveredCount, upgrades));
+  const rates = getFinishRates(rarity, discoveredCount, upgrades);
+  return 1 - rates.NORMAL;
 }
 
 export function computeCardSellPrice(
   rarity: Rarity,
-  isFoil: boolean,
+  finishOrIsFoil: CardFinish | boolean,
   discoveredCount: number,
   upgrades: readonly UpgradeId[]
 ): number {
   const meta = RARITY_META[rarity];
   if (meta.basePrice <= 0) return 0;
-  const foilMul = isFoil ? FOIL_PRICE_MULTIPLIER : 1;
+  const finish: CardFinish =
+    typeof finishOrIsFoil === 'boolean'
+      ? finishOrIsFoil
+        ? 'FOIL'
+        : 'NORMAL'
+      : finishOrIsFoil;
+  const finishMul = FINISH_META[finish].priceMultiplier;
   const globalMul = getPriceMultiplier(discoveredCount, upgrades);
-  return Math.floor(meta.basePrice * foilMul * globalMul);
+  return Math.floor(meta.basePrice * finishMul * globalMul);
 }
 
 export function computeFirstDiscoveryBonus(sellPrice: number): number {

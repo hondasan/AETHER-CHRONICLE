@@ -5,6 +5,7 @@ import {
   CATEGORY_META,
   RARITY_META,
   type CardDefinition,
+  type CardFinish,
 } from '../../types/card';
 import { assetUrl } from '../../utils/assetUrl';
 
@@ -140,13 +141,23 @@ function drawSigil(
   ctx.restore();
 }
 
+function normalizeFinish(finishOrFoil: CardFinish | boolean): CardFinish {
+  if (typeof finishOrFoil === 'boolean') return finishOrFoil ? 'FOIL' : 'NORMAL';
+  return finishOrFoil;
+}
+
 function renderCardToCanvas(
   canvas: HTMLCanvasElement,
   card: CardDefinition,
-  isFoil: boolean,
+  finishOrFoil: CardFinish | boolean,
   img: HTMLImageElement | null,
   serial?: string
 ) {
+  const finish = normalizeFinish(finishOrFoil);
+  const isFoil = finish !== 'NORMAL';
+  const isPrism = finish === 'PRISM';
+  const isRelief = finish === 'RELIEF';
+  const isError = finish === 'ERROR';
   const w = canvas.width;
   const h = canvas.height;
   const s = w / 512; // スケール係数（OMEGAは768x1074で1.5倍高精細描画）
@@ -495,16 +506,77 @@ function renderCardToCanvas(
     ctx.fillText(serialText, 141 * s, panelY + panelH - 22.5 * s);
   }
 
-  // フッター（セットコード & フォイル印 & ブランド）— 角丸クリップ回避のため内側寄せ
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+  // フッター（セットコード & 加工印 & ブランド）— 角丸クリップ回避のため内側寄せ
+  const finishSuffix =
+    isError
+      ? ' ⚠ERROR'
+      : isRelief
+        ? ' ★RELIEF'
+        : isPrism
+          ? ' ◆PRISM'
+          : isFoil
+            ? ' ★FOIL'
+            : '';
+  ctx.fillStyle = isError ? '#fda4af' : 'rgba(226, 232, 240, 0.78)';
   ctx.font = `600 ${11 * s}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${card.code}  •  ${rar.label}${isFoil ? ' ★FOIL' : ''}`, 42 * s, h - 28 * s);
+  ctx.fillText(`${card.code}  •  ${rar.label}${finishSuffix}`, 42 * s, h - 28 * s);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = isOmega ? '#fde047' : 'rgba(226,232,240,0.65)';
   ctx.fillText('AETHER CHRONICLE', w - 42 * s, h - 28 * s);
+
+  // 加工オーバーレイ（PRISM / RELIEF / ERROR の視覚的差別化）
+  if (isPrism) {
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 1.4 * s;
+    for (let x = -h; x < w + h; x += 38 * s) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h * 0.55, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, h);
+      ctx.lineTo(x + h * 0.55, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (isRelief) {
+    ctx.save();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3 * s;
+    drawRoundedRect(ctx, 14 * s, 14 * s, w - 28 * s, h - 28 * s, 14 * s);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(245, 208, 254, 0.7)';
+    ctx.lineWidth = 1.5 * s;
+    drawRoundedRect(ctx, 22 * s, 22 * s, w - 44 * s, h - 44 * s, 10 * s);
+    ctx.stroke();
+    ctx.restore();
+  } else if (isError) {
+    // 印刷ズレ走査線 + ERR-PRINT 赤箔スタンプ
+    ctx.save();
+    for (let y = 0; y < h; y += 22 * s) {
+      ctx.fillStyle = y % 44 === 0 ? 'rgba(244, 63, 94, 0.14)' : 'rgba(56, 189, 248, 0.1)';
+      ctx.fillRect(0, y, w, 3 * s);
+    }
+    ctx.translate(w - 118 * s, 118 * s);
+    ctx.rotate(0.22);
+    drawRoundedRect(ctx, -68 * s, -22 * s, 136 * s, 44 * s, 6 * s);
+    ctx.fillStyle = 'rgba(136, 19, 55, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = '#fda4af';
+    ctx.lineWidth = 2.5 * s;
+    ctx.stroke();
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = `900 ${17 * s}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ERR-PRINT', 0, 1 * s);
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -522,11 +594,12 @@ function evictIfNeeded() {
 
 export function getCardTexture(
   cardId: number,
-  isFoil: boolean,
+  finishOrFoil: CardFinish | boolean,
   serial?: string
 ): THREE.CanvasTexture {
   const card = getCardById(cardId);
-  const key = `${cardId}_${isFoil ? 1 : 0}_${serial ?? ''}`;
+  const finish = normalizeFinish(finishOrFoil);
+  const key = `${cardId}_${finish}_${serial ?? ''}`;
   const existing = textureCache.get(key);
   if (existing) {
     existing.lastUsed = performance.now();
@@ -541,7 +614,7 @@ export function getCardTexture(
   const resolvedPath = ART_FALLBACK_MAP[card.artPath] ?? card.artPath;
   const img = imageCache.get(resolvedPath) ?? null;
 
-  renderCardToCanvas(canvas, card, isFoil, img, serial);
+  renderCardToCanvas(canvas, card, finish, img, serial);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -557,7 +630,6 @@ export function getCardTexture(
   textureCache.set(key, entry);
   evictIfNeeded();
 
-  // 実画像がまだロードされていなければ非同期ロード後に再合成してテクスチャ更新
   if (!img) {
     if (!listenersByArt.has(resolvedPath)) {
       listenersByArt.set(resolvedPath, new Set());
@@ -566,7 +638,7 @@ export function getCardTexture(
       const target = textureCache.get(key);
       if (!target) return;
       const loadedImg = imageCache.get(resolvedPath) ?? null;
-      renderCardToCanvas(target.canvas, card, isFoil, loadedImg, serial);
+      renderCardToCanvas(target.canvas, card, finish, loadedImg, serial);
       target.texture.needsUpdate = true;
       target.dataUrl = null;
     });
@@ -578,18 +650,19 @@ export function getCardTexture(
 
 export async function renderCardDataUrlAsync(
   cardId: number,
-  isFoil: boolean,
+  finishOrFoil: CardFinish | boolean,
   serial?: string
 ): Promise<string> {
   const card = getCardById(cardId);
-  const key = `${cardId}_${isFoil ? 1 : 0}_${serial ?? ''}`;
+  const finish = normalizeFinish(finishOrFoil);
+  const key = `${cardId}_${finish}_${serial ?? ''}`;
   const img = await loadArtImage(card.artPath);
 
   const existing = textureCache.get(key);
   if (existing) {
     existing.lastUsed = performance.now();
     if (!existing.dataUrl) {
-      renderCardToCanvas(existing.canvas, card, isFoil, img, serial);
+      renderCardToCanvas(existing.canvas, card, finish, img, serial);
       existing.texture.needsUpdate = true;
       existing.dataUrl = existing.canvas.toDataURL('image/webp', 0.88);
     }
@@ -599,7 +672,7 @@ export async function renderCardDataUrlAsync(
   const canvas = document.createElement('canvas');
   canvas.width = card.rarity === 'OMEGA' ? 768 : 512;
   canvas.height = card.rarity === 'OMEGA' ? 1074 : 716;
-  renderCardToCanvas(canvas, card, isFoil, img, serial);
+  renderCardToCanvas(canvas, card, finish, img, serial);
   return canvas.toDataURL('image/webp', 0.88);
 }
 

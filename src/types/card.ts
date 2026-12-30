@@ -1,5 +1,88 @@
 export type Rarity = 'C' | 'UC' | 'R' | 'SR' | 'SSR' | 'UR' | 'LR' | 'SEC' | 'OMEGA';
 
+export type CardFinish = 'NORMAL' | 'FOIL' | 'PRISM' | 'RELIEF' | 'ERROR';
+
+export const FINISH_ORDER: CardFinish[] = ['NORMAL', 'FOIL', 'PRISM', 'RELIEF', 'ERROR'];
+
+export const FINISH_BIT: Record<CardFinish, number> = {
+  NORMAL: 1,
+  FOIL: 2,
+  PRISM: 4,
+  RELIEF: 8,
+  ERROR: 16,
+};
+
+export const FINISH_META: Record<
+  CardFinish,
+  {
+    labelEn: string;
+    labelJa: string;
+    shortJa: string;
+    priceMultiplier: number;
+    color: string;
+    bgColor: string;
+    borderColor: string;
+    dotColor: string;
+    descriptionJa: string;
+  }
+> = {
+  NORMAL: {
+    labelEn: 'NORMAL',
+    labelJa: '通常',
+    shortJa: '通常',
+    priceMultiplier: 1.0,
+    color: '#cbd5e1',
+    bgColor: '#1e293b',
+    borderColor: '#64748b',
+    dotColor: '#94a3b8',
+    descriptionJa: '標準的なマット仕上げ仕様。',
+  },
+  FOIL: {
+    labelEn: 'FOIL',
+    labelJa: 'フォイル',
+    shortJa: 'フォイル',
+    priceMultiplier: 3.0,
+    color: '#fde047',
+    bgColor: '#422006',
+    borderColor: '#facc15',
+    dotColor: '#facc15',
+    descriptionJa: '傾きで虹色に輝く基本ホロ仕様。',
+  },
+  PRISM: {
+    labelEn: 'PRISM',
+    labelJa: 'プリズム',
+    shortJa: 'プリズム',
+    priceMultiplier: 8.0,
+    color: '#67e8f9',
+    bgColor: '#083344',
+    borderColor: '#22d3ee',
+    dotColor: '#22d3ee',
+    descriptionJa: '高密度モザイク回折光を放つ希少加工。',
+  },
+  RELIEF: {
+    labelEn: 'RELIEF',
+    labelJa: 'レリーフ金箔',
+    shortJa: 'レリーフ',
+    priceMultiplier: 25.0,
+    color: '#f5d0fe',
+    bgColor: '#3b0764',
+    borderColor: '#e879f9',
+    dotColor: '#e879f9',
+    descriptionJa: '重厚な金属エンボス凹凸と金箔反射の超希少仕様。',
+  },
+  ERROR: {
+    labelEn: 'ERROR',
+    labelJa: 'エラーカード',
+    shortJa: 'ERR',
+    priceMultiplier: 100.0,
+    color: '#fda4af',
+    bgColor: '#4c0519',
+    borderColor: '#f43f5e',
+    dotColor: '#f43f5e',
+    descriptionJa: '極稀に混入する印刷ズレ試刷り。禁書裏注釈が解読される。',
+  },
+};
+
 export type Attribute = 'ABYSS' | 'LUMINA' | 'MACHINA' | 'CALAMITY' | 'ASTRAL';
 
 export type CardCategory = 'CREATURE' | 'SPELL' | 'ARTIFACT' | 'RELIC' | 'FIELD';
@@ -19,9 +102,9 @@ export interface CardArtStyle {
 }
 
 export interface CardDefinition {
-  id: number; // 1 .. 10000
+  id: number; // 1 .. 10000 (+ extra omega 10001..10010)
   chapter: number; // 1 .. 10
-  code: string; // S01-0001 .. S10-1000
+  code: string; // S01-0001 .. S10-1000 / Ω-01..Ω-11
   nameJa: string;
   nameEn: string;
   rarity: Rarity;
@@ -32,6 +115,10 @@ export interface CardDefinition {
   atk: number | null;
   def: number | null;
   flavorJa: string;
+  eraJa: string;
+  sourceJa: string;
+  secretNoteJa: string;
+  relatedIds: number[];
   basePrice: number;
   artPath: string; // e.g. "assets/cards/omega_001.webp"
   artStyle: CardArtStyle;
@@ -41,9 +128,11 @@ export interface CardDefinition {
 export interface PulledCard {
   uid: string;
   cardId: number;
-  isFoil: boolean;
+  finish: CardFinish;
+  isFoil: boolean; // finish !== 'NORMAL' 互換フラグ
   isNew: boolean;
   isNewFoil: boolean;
+  isNewFinish: boolean;
   sellPrice: number;
   firstDiscoveryBonus: number;
   protected: boolean;
@@ -55,17 +144,18 @@ export const CHAPTER_META: Array<{
   code: string;
   nameJa: string;
   nameEn: string;
+  eraRange: string;
 }> = [
-  { chapter: 1, code: 'S01', nameJa: '創世の回廊', nameEn: 'GENESIS CORRIDOR' },
-  { chapter: 2, code: 'S02', nameJa: '深淵の鐘楼', nameEn: 'ABYSSAL BELFRY' },
-  { chapter: 3, code: 'S03', nameJa: '白亜の天蓋', nameEn: 'ALABASTER CANOPY' },
-  { chapter: 4, code: 'S04', nameJa: '歯車都市', nameEn: 'CLOCKWORK CITADEL' },
-  { chapter: 5, code: 'S05', nameJa: '灰燼の火口', nameEn: 'CINDER CALDERA' },
-  { chapter: 6, code: 'S06', nameJa: '星暦の観測塔', nameEn: 'ASTRAL OBSERVATORY' },
-  { chapter: 7, code: 'S07', nameJa: '鏡界の書庫', nameEn: 'MIRRORED ARCHIVE' },
-  { chapter: 8, code: 'S08', nameJa: '軌道防衛圏', nameEn: 'ORBITAL PERIMETER' },
-  { chapter: 9, code: 'S09', nameJa: '紅蝕の戦場', nameEn: 'CRIMSON ECLIPSE' },
-  { chapter: 10, code: 'S10', nameJa: '終焉と原典', nameEn: 'OMEGA CODEX' },
+  { chapter: 1, code: 'S01', nameJa: '創世の回廊', nameEn: 'GENESIS CORRIDOR', eraRange: '星暦 0001–0499' },
+  { chapter: 2, code: 'S02', nameJa: '深淵の鐘楼', nameEn: 'ABYSSAL BELFRY', eraRange: '星暦 0500–1199' },
+  { chapter: 3, code: 'S03', nameJa: '白亜の天蓋', nameEn: 'ALABASTER CANOPY', eraRange: '星暦 1200–2099' },
+  { chapter: 4, code: 'S04', nameJa: '歯車都市', nameEn: 'CLOCKWORK CITADEL', eraRange: '星暦 2100–3299' },
+  { chapter: 5, code: 'S05', nameJa: '灰燼の火口', nameEn: 'CINDER CALDERA', eraRange: '星暦 3300–4599' },
+  { chapter: 6, code: 'S06', nameJa: '星暦の観測塔', nameEn: 'ASTRAL OBSERVATORY', eraRange: '星暦 4600–5899' },
+  { chapter: 7, code: 'S07', nameJa: '鏡界の書庫', nameEn: 'MIRRORED ARCHIVE', eraRange: '星暦 5900–7199' },
+  { chapter: 8, code: 'S08', nameJa: '軌道防衛圏', nameEn: 'ORBITAL PERIMETER', eraRange: '星暦 7200–8399' },
+  { chapter: 9, code: 'S09', nameJa: '紅蝕の戦場', nameEn: 'CRIMSON ECLIPSE', eraRange: '星暦 8400–9499' },
+  { chapter: 10, code: 'S10', nameJa: '終焉と原典', nameEn: 'OMEGA CODEX', eraRange: '星暦 9500–9999' },
 ];
 
 export const RARITY_ORDER: Rarity[] = ['C', 'UC', 'R', 'SR', 'SSR', 'UR', 'LR', 'SEC', 'OMEGA'];
@@ -92,6 +182,8 @@ export const RARITY_META: Record<
     borderColor: string;
     basePrice: number;
     foilRate: number;
+    prismRate: number;
+    reliefRate: number;
     targetCount: number;
     dropWeight: number;
     highSlotWeight: number;
@@ -105,6 +197,8 @@ export const RARITY_META: Record<
     borderColor: '#52525b',
     basePrice: 5,
     foilRate: 0.04,
+    prismRate: 0.005,
+    reliefRate: 0.0008,
     targetCount: 3900,
     dropWeight: 69.0,
     highSlotWeight: 0,
@@ -117,6 +211,8 @@ export const RARITY_META: Record<
     borderColor: '#10b981',
     basePrice: 15,
     foilRate: 0.08,
+    prismRate: 0.012,
+    reliefRate: 0.002,
     targetCount: 2400,
     dropWeight: 22.0,
     highSlotWeight: 66.0,
@@ -129,6 +225,8 @@ export const RARITY_META: Record<
     borderColor: '#3b82f6',
     basePrice: 60,
     foilRate: 0.15,
+    prismRate: 0.025,
+    reliefRate: 0.005,
     targetCount: 1600,
     dropWeight: 7.4,
     highSlotWeight: 27.5,
@@ -141,6 +239,8 @@ export const RARITY_META: Record<
     borderColor: '#a855f7',
     basePrice: 350,
     foilRate: 0.35,
+    prismRate: 0.055,
+    reliefRate: 0.012,
     targetCount: 1000,
     dropWeight: 1.35,
     highSlotWeight: 5.2,
@@ -152,7 +252,9 @@ export const RARITY_META: Record<
     bgColor: '#78350f',
     borderColor: '#fbbf24',
     basePrice: 2000,
-    foilRate: 0.6,
+    foilRate: 0.56,
+    prismRate: 0.09,
+    reliefRate: 0.02,
     targetCount: 550,
     dropWeight: 0.22,
     highSlotWeight: 1.05,
@@ -164,7 +266,9 @@ export const RARITY_META: Record<
     bgColor: '#881337',
     borderColor: '#f43f5e',
     basePrice: 15000,
-    foilRate: 0.8,
+    foilRate: 0.68,
+    prismRate: 0.12,
+    reliefRate: 0.028,
     targetCount: 300,
     dropWeight: 0.022,
     highSlotWeight: 0.19,
@@ -176,7 +280,9 @@ export const RARITY_META: Record<
     bgColor: '#3b0764',
     borderColor: '#f5d0fe',
     basePrice: 55000,
-    foilRate: 0.95,
+    foilRate: 0.72,
+    prismRate: 0.135,
+    reliefRate: 0.035,
     targetCount: 180,
     dropWeight: 0.0065,
     highSlotWeight: 0.048,
@@ -188,7 +294,9 @@ export const RARITY_META: Record<
     bgColor: '#18181b',
     borderColor: '#fda4af',
     basePrice: 200000,
-    foilRate: 1.0,
+    foilRate: 0.8,
+    prismRate: 0.15,
+    reliefRate: 0.045,
     targetCount: 69,
     dropWeight: 0.0015,
     highSlotWeight: 0.012,
@@ -201,6 +309,8 @@ export const RARITY_META: Record<
     borderColor: '#fef08a',
     basePrice: 0,
     foilRate: 1.0,
+    prismRate: 0,
+    reliefRate: 0,
     targetCount: 1,
     dropWeight: 0,
     highSlotWeight: 0,

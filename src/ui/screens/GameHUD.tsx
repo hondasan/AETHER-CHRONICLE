@@ -14,11 +14,12 @@ import {
   Lock,
   Sparkles,
   Archive,
+  Flag,
 } from 'lucide-react';
 import { getCardById } from '../../data/cardCatalog';
 import { getManualGrabCount, getTotalPacksPerSecond } from '../../game/economy';
 import { useGameStore } from '../../game/store';
-import { RARITY_META } from '../../types/card';
+import { FINISH_META, RARITY_META } from '../../types/card';
 import { TOTAL_PACKS, type CameraPreset } from '../../types/game';
 import { formatNumber, formatRate, formatYenCompact } from '../../utils/format';
 import { soundEngine } from '../../audio/soundEngine';
@@ -40,6 +41,8 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
   const dismissSellPopup = useGameStore((s) => s.dismissSellPopup);
   const toggleProtectCard = useGameStore((s) => s.toggleProtectCard);
   const omegaPending = useGameStore((s) => s.omegaPending);
+  const omegaFoundInRun = useGameStore((s) => s.omegaFoundInRun);
+  const openFinishRunModal = useGameStore((s) => s.openFinishRunModal);
   const cleared = useGameStore((s) => s.cleared);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
   const activeDrawer = useGameStore((s) => s.activeDrawer);
@@ -288,7 +291,24 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                       {meta.label}
                     </span>
                     <div className="flex items-center gap-0.5 min-w-0">
-                      {card.isFoil && <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />}
+                      {card.finish === 'ERROR' && (
+                        <span className="text-[7px] font-black bg-rose-600 text-white px-0.5 leading-tight shrink-0">
+                          ERR
+                        </span>
+                      )}
+                      {card.finish === 'RELIEF' && (
+                        <span className="text-[7px] font-black bg-fuchsia-600 text-white px-0.5 leading-tight shrink-0">
+                          RLF
+                        </span>
+                      )}
+                      {card.finish === 'PRISM' && (
+                        <span className="text-[7px] font-black bg-cyan-600 text-white px-0.5 leading-tight shrink-0">
+                          PRM
+                        </span>
+                      )}
+                      {card.finish === 'FOIL' && (
+                        <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-500 shrink-0" />
+                      )}
                       {card.isNew && (
                         <span className="text-[7px] sm:text-[8px] font-black bg-rose-500 text-white px-0.5 leading-tight shrink-0">
                           N
@@ -308,6 +328,7 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             })}
           </div>
         )}
+        {(() => { void FINISH_META; return null; })()}
 
         {/* ガイドピル */}
         {hintText && activeDrawer === 'none' && (
@@ -346,6 +367,18 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
               </button>
             )}
           </div>
+        )}
+
+        {/* 超UR取得済みで続行中の「いつでも終了」ボタン */}
+        {omegaFoundInRun && !cleared && activeDrawer === 'none' && (
+          <button
+            type="button"
+            onClick={openFinishRunModal}
+            className="pointer-events-auto px-4 py-1.5 bg-[#111315] hover:bg-neutral-800 text-yellow-300 font-black text-[11px] sm:text-xs border-2 border-yellow-400 shadow flex items-center gap-1.5 cursor-pointer"
+          >
+            <Flag className="w-3.5 h-3.5 text-yellow-400" />
+            業務終了（クリア確定）
+          </button>
         )}
 
         {/* クリア後証明書ショートカット */}

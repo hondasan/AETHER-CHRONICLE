@@ -20,12 +20,19 @@ describe('economy 計算ロジック & 設備10種 & 日本語金額フォーマ
     expect(getMachineCost('archive_reactor', 0)).toBe(26_000_000_000_000);
   });
 
-  it('フォイル3倍・初発見ボーナス+50%・新レアLR単価が正確に適用される', () => {
+  it('5種加工倍率（NORMAL×1/FOIL×3/PRISM×8/RELIEF×25/ERROR×100）・初発見ボーナス+50%・新レアLR単価が正確に適用される', () => {
     expect(FIRST_DISCOVERY_BONUS_MULTIPLIER).toBe(0.5);
-    const normal = computeCardSellPrice('LR', false, 0, []);
-    const foil = computeCardSellPrice('LR', true, 0, []);
+    const normal = computeCardSellPrice('LR', 'NORMAL', 0, []);
+    const foil = computeCardSellPrice('LR', 'FOIL', 0, []);
+    const prism = computeCardSellPrice('LR', 'PRISM', 0, []);
+    const relief = computeCardSellPrice('LR', 'RELIEF', 0, []);
+    const error = computeCardSellPrice('LR', 'ERROR', 0, []);
     expect(normal).toBe(55_000);
     expect(foil).toBe(Math.floor(normal * FOIL_PRICE_MULTIPLIER));
+    expect(prism).toBe(normal * 8);
+    expect(relief).toBe(normal * 25);
+    expect(error).toBe(normal * 100);
+    expect(computeCardSellPrice('LR', true, 0, [])).toBe(foil);
     expect(computeFirstDiscoveryBonus(foil)).toBe(
       Math.floor(foil * FIRST_DISCOVERY_BONUS_MULTIPLIER)
     );

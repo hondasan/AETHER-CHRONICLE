@@ -343,7 +343,7 @@ export class FacilityEngine {
     this.sellBox.updateDisplay(s.totalEarnedMoney);
     this.sellBox.update(dt, this.elapsed, this.manualRig.getMode() === 'revealed');
 
-    this.showcase.sync(s.showcase, s.showcaseFoil);
+    this.showcase.sync(s.showcase, s.showcaseFoil, s.showcaseFinish);
     this.showcase.update(this.elapsed);
 
     this.automation.syncCounts(s.machines);

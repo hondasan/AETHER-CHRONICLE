@@ -1,16 +1,22 @@
 import { CARDS_BY_RARITY, getCardById } from '../data/cardCatalog';
-import { RARITY_META, RARITY_ORDER, type PulledCard, type Rarity } from '../types/card';
+import {
+  FINISH_BIT,
+  RARITY_META,
+  RARITY_ORDER,
+  type CardFinish,
+  type PulledCard,
+  type Rarity,
+} from '../types/card';
 import {
   CARDS_PER_PACK,
   OMEGA_CARD_ID,
-  TOTAL_CARDS,
   TOTAL_PACKS,
   type UpgradeId,
 } from '../types/game';
 import {
   computeCardSellPrice,
   computeFirstDiscoveryBonus,
-  getEffectiveFoilRate,
+  getFinishRates,
 } from './economy';
 import { SeededRng } from './rng';
 
@@ -33,7 +39,7 @@ export function rollRarity(rng: SeededRng, highSlot: boolean): Rarity {
       pick -= RARITY_META[r].highSlotWeight;
       if (pick <= 0) return r;
     }
-    return 'R';
+    return 'UC';
   } else {
     let pick = rng.next() * NORMAL_WEIGHT_TOTAL;
     for (const r of NORMAL_RARITIES) {
@@ -44,9 +50,26 @@ export function rollRarity(rng: SeededRng, highSlot: boolean): Rarity {
   }
 }
 
+export function rollFinish(
+  rng: SeededRng,
+  rarity: Rarity,
+  discoveredCount: number,
+  upgrades: readonly UpgradeId[]
+): CardFinish {
+  if (rarity === 'OMEGA') return 'RELIEF';
+  const rates = getFinishRates(rarity, discoveredCount, upgrades);
+  const r = rng.next();
+  if (r < rates.ERROR) return 'ERROR';
+  if (r < rates.ERROR + rates.RELIEF) return 'RELIEF';
+  if (r < rates.ERROR + rates.RELIEF + rates.PRISM) return 'PRISM';
+  if (r < rates.ERROR + rates.RELIEF + rates.PRISM + rates.FOIL) return 'FOIL';
+  return 'NORMAL';
+}
+
 export interface PullContext {
   discoveredSet: Set<number>;
   discoveredFoilSet: Set<number>;
+  discoveredFinishes: Record<number, number>;
   upgrades: readonly UpgradeId[];
   autoProtectSR: boolean;
 }
@@ -76,9 +99,11 @@ export function pullSinglePack(
       cards.push({
         uid: nextUid(),
         cardId: targetOmegaCardId,
+        finish: 'RELIEF',
         isFoil: true,
         isNew,
         isNewFoil: isNew,
+        isNewFinish: isNew,
         sellPrice: 0,
         firstDiscoveryBonus: 0,
         protected: true,
@@ -90,14 +115,16 @@ export function pullSinglePack(
     const rarity = rollRarity(rng, isFinalSlot);
     const pool = CARDS_BY_RARITY[rarity];
     const def = rng.pick(pool);
-    const foilRate = getEffectiveFoilRate(rarity, ctx.discoveredSet.size, ctx.upgrades);
-    const isFoil = rarity === 'SEC' ? true : rng.next() < foilRate;
+    const finish = rollFinish(rng, rarity, ctx.discoveredSet.size, ctx.upgrades);
+    const isFoil = finish !== 'NORMAL';
 
+    const prevMask = ctx.discoveredFinishes[def.id] ?? 0;
     const isNew = !ctx.discoveredSet.has(def.id);
     const isNewFoil = isFoil && !ctx.discoveredFoilSet.has(def.id);
+    const isNewFinish = (prevMask & FINISH_BIT[finish]) === 0;
     const sellPrice = computeCardSellPrice(
       rarity,
-      isFoil,
+      finish,
       ctx.discoveredSet.size,
       ctx.upgrades
     );
@@ -107,16 +134,19 @@ export function pullSinglePack(
       rarity === 'SSR' ||
       rarity === 'UR' ||
       rarity === 'LR' ||
-      rarity === 'SEC';
-    const shouldProtect = ctx.autoProtectSR && isHigh && isNew;
+      rarity === 'SEC' ||
+      finish === 'ERROR' ||
+      finish === 'RELIEF';
+    const shouldProtect = ctx.autoProtectSR && isHigh && (isNew || isNewFinish);
 
-    // 同一パック内の2枚目以降の「NEW」判定を正確にするため即時反映せず呼び出し元に任せるか、ここで仮更新
     cards.push({
       uid: nextUid(),
       cardId: def.id,
+      finish,
       isFoil,
       isNew,
       isNewFoil,
+      isNewFinish,
       sellPrice,
       firstDiscoveryBonus,
       protected: shouldProtect,
@@ -133,10 +163,12 @@ export interface BatchResult {
   bonusEarned: number;
   newCardIds: number[];
   newFoilCardIds: number[];
+  newFinishEntries: Array<{ cardId: number; mask: number; isError: boolean }>;
   rarityAdded: Record<Rarity, number>;
   notablePulls: Array<{
     cardId: number;
     rarity: Rarity;
+    finish: CardFinish;
     isFoil: boolean;
     isNew: boolean;
     price: number;
@@ -149,20 +181,17 @@ function emptyRarityCounts(): Record<Rarity, number> {
   return { C: 0, UC: 0, R: 0, SR: 0, SSR: 0, UR: 0, LR: 0, SEC: 0, OMEGA: 0 };
 }
 
-// 軽量ガウス乱数（Box-Muller）
 function randNormal(rng: SeededRng): number {
   const u1 = Math.max(1e-7, rng.next());
   const u2 = rng.next();
   return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
 }
 
-// 確率p・試行nの二項分布サンプリング（高速近似）
 function sampleBinomial(n: number, p: number, rng: SeededRng): number {
   if (n <= 0 || p <= 0) return 0;
   if (p >= 1) return n;
   const mean = n * p;
   if (n < 30 || mean < 12) {
-    // ポアソンまたは直接試行
     if (mean < 25 && n > 60) {
       const L = Math.exp(-mean);
       let k = 0;
@@ -185,7 +214,9 @@ function sampleBinomial(n: number, p: number, rng: SeededRng): number {
 
 /**
  * 自動開封および複数パック同時開封用の高速バッチシミュレータ。
- * omegaPackIndex を絶対に飛び越えず、到達直前で hitOmega=true を返して停止する。
+ * - 1パック目から全10章（全10,000種）を完全ランダム抽選
+ * - 5種加工（NORMAL / FOIL / PRISM / RELIEF / ERROR）の厳格な確率サンプリング
+ * - あっという間に10,000種全コンプしない現実的なサンプリング上限
  */
 export function simulatePackBatch(params: {
   requestedPacks: number;
@@ -195,6 +226,7 @@ export function simulatePackBatch(params: {
   rngState: number;
   discoveredSet: Set<number>;
   discoveredFoilSet: Set<number>;
+  discoveredFinishes: Record<number, number>;
   upgrades: readonly UpgradeId[];
 }): BatchResult {
   const {
@@ -205,6 +237,7 @@ export function simulatePackBatch(params: {
     rngState,
     discoveredSet,
     discoveredFoilSet,
+    discoveredFinishes,
     upgrades,
   } = params;
 
@@ -212,6 +245,7 @@ export function simulatePackBatch(params: {
   const rarityAdded = emptyRarityCounts();
   const newCardIds: number[] = [];
   const newFoilCardIds: number[] = [];
+  const newFinishEntries: BatchResult['newFinishEntries'] = [];
   const notablePulls: BatchResult['notablePulls'] = [];
   const cardCountDeltas = new Map<number, number>();
 
@@ -219,13 +253,11 @@ export function simulatePackBatch(params: {
   let packsToProcess = Math.min(Math.max(0, Math.floor(requestedPacks)), remaining);
   let hitOmega = false;
 
-  // OMEGA パック位置の厳密ガード
   if (
     !omegaAlreadyPulled &&
     omegaPackIndex > openedPacks &&
     openedPacks + packsToProcess >= omegaPackIndex
   ) {
-    // omegaPackIndex 直前まで処理して停止！運命の1パックは手動開封へ渡す
     packsToProcess = Math.max(0, omegaPackIndex - 1 - openedPacks);
     hitOmega = true;
   }
@@ -233,24 +265,24 @@ export function simulatePackBatch(params: {
   let moneyEarned = 0;
   let bonusEarned = 0;
 
-  // 一時セット（同一バッチ内の重複「NEW」防止）
   const localDiscovered = new Set(discoveredSet);
   const localFoilDiscovered = new Set(discoveredFoilSet);
 
-  const registerSampleCard = (rarity: Rarity, isFoil: boolean, allowToast: boolean) => {
+  const registerSampleCard = (rarity: Rarity, finish: CardFinish, allowToast: boolean) => {
     const pool = CARDS_BY_RARITY[rarity];
+    if (pool.length === 0) return;
     const def = rng.pick(pool);
-    const prevCount = cardCountDeltas.get(def.id) ?? 0;
-    cardCountDeltas.set(def.id, prevCount + 1);
+    const isFoil = finish !== 'NORMAL';
+    const bit = FINISH_BIT[finish];
 
-    const price = computeCardSellPrice(rarity, isFoil, localDiscovered.size, upgrades);
+    cardCountDeltas.set(def.id, (cardCountDeltas.get(def.id) ?? 0) + 1);
+    const price = computeCardSellPrice(rarity, finish, localDiscovered.size, upgrades);
     let isNew = false;
 
     if (!localDiscovered.has(def.id)) {
       localDiscovered.add(def.id);
       newCardIds.push(def.id);
-      const bonus = computeFirstDiscoveryBonus(price);
-      bonusEarned += bonus;
+      bonusEarned += computeFirstDiscoveryBonus(price);
       isNew = true;
     }
     if (isFoil && !localFoilDiscovered.has(def.id)) {
@@ -258,18 +290,25 @@ export function simulatePackBatch(params: {
       newFoilCardIds.push(def.id);
     }
 
+    const prevMask = discoveredFinishes[def.id] ?? 0;
+    if ((prevMask & bit) === 0) {
+      newFinishEntries.push({ cardId: def.id, mask: bit, isError: finish === 'ERROR' });
+    }
+
     if (
       allowToast &&
-      notablePulls.length < 8 &&
-      (rarity === 'SEC' ||
+      notablePulls.length < 6 &&
+      (finish === 'ERROR' ||
+        finish === 'RELIEF' ||
+        rarity === 'SEC' ||
         rarity === 'LR' ||
         rarity === 'UR' ||
-        rarity === 'SSR' ||
-        (rarity === 'SR' && isNew))
+        (rarity === 'SSR' && isNew))
     ) {
       notablePulls.push({
         cardId: def.id,
         rarity,
+        finish,
         isFoil,
         isNew,
         price,
@@ -285,6 +324,7 @@ export function simulatePackBatch(params: {
       bonusEarned: 0,
       newCardIds,
       newFoilCardIds,
+      newFinishEntries,
       rarityAdded,
       notablePulls,
       cardCountDeltas,
@@ -292,22 +332,19 @@ export function simulatePackBatch(params: {
     };
   }
 
-  // 小規模バッチ（30パック以下）は1枚ずつ完全厳密シミュレーション
-  if (packsToProcess <= 30) {
+  if (packsToProcess <= 24) {
     for (let p = 0; p < packsToProcess; p++) {
       for (let slot = 0; slot < CARDS_PER_PACK; slot++) {
         const isHigh = slot === CARDS_PER_PACK - 1;
         const rarity = rollRarity(rng, isHigh);
-        const foilRate = getEffectiveFoilRate(rarity, localDiscovered.size, upgrades);
-        const isFoil = rarity === 'SEC' ? true : rng.next() < foilRate;
-        const price = computeCardSellPrice(rarity, isFoil, localDiscovered.size, upgrades);
+        const finish = rollFinish(rng, rarity, localDiscovered.size, upgrades);
+        const price = computeCardSellPrice(rarity, finish, localDiscovered.size, upgrades);
         rarityAdded[rarity] += 1;
         moneyEarned += price;
-        registerSampleCard(rarity, isFoil, true);
+        registerSampleCard(rarity, finish, true);
       }
     }
   } else {
-    // 大規模バッチ（>30パック）は多項近似 O(1) で高速＆高精度に処理
     const normalDraws = packsToProcess * (CARDS_PER_PACK - 1);
     const highDraws = packsToProcess;
 
@@ -339,63 +376,40 @@ export function simulatePackBatch(params: {
       remHighW -= w;
     }
 
-    // レアリティごとのフォイル数・金額・図鑑サンプル登録
+    // 厳格サンプリング：強制追加せず、確率に基づく適正な枚数のみ図鑑・加工へ記録
     for (const r of NORMAL_RARITIES) {
       const count = rarityAdded[r];
       if (count <= 0) continue;
 
-      const foilRate = getEffectiveFoilRate(r, localDiscovered.size, upgrades);
-      const foilCount = r === 'SEC' ? count : sampleBinomial(count, foilRate, rng);
-      const normalCount = count - foilCount;
+      const rates = getFinishRates(r, localDiscovered.size, upgrades);
+      const errCount = sampleBinomial(count, rates.ERROR, rng);
+      const relCount = sampleBinomial(Math.max(0, count - errCount), rates.RELIEF / Math.max(1e-6, 1 - rates.ERROR), rng);
+      const priCount = sampleBinomial(Math.max(0, count - errCount - relCount), rates.PRISM / Math.max(1e-6, 1 - rates.ERROR - rates.RELIEF), rng);
+      const foilCount = sampleBinomial(Math.max(0, count - errCount - relCount - priCount), rates.FOIL / Math.max(1e-6, 1 - rates.ERROR - rates.RELIEF - rates.PRISM), rng);
+      const normCount = Math.max(0, count - errCount - relCount - priCount - foilCount);
 
-      const normalPrice = computeCardSellPrice(r, false, localDiscovered.size, upgrades);
-      const foilPrice = computeCardSellPrice(r, true, localDiscovered.size, upgrades);
-      moneyEarned += normalCount * normalPrice + foilCount * foilPrice;
+      moneyEarned +=
+        normCount * computeCardSellPrice(r, 'NORMAL', localDiscovered.size, upgrades) +
+        foilCount * computeCardSellPrice(r, 'FOIL', localDiscovered.size, upgrades) +
+        priCount * computeCardSellPrice(r, 'PRISM', localDiscovered.size, upgrades) +
+        relCount * computeCardSellPrice(r, 'RELIEF', localDiscovered.size, upgrades) +
+        errCount * computeCardSellPrice(r, 'ERROR', localDiscovered.size, upgrades);
 
-      // 図鑑登録サンプリング（上位レアはなるべく全件、通常帯はフレーム予算内で代表サンプル）
-      const maxSamples =
-        r === 'SEC'
-          ? 25
-          : r === 'LR'
-            ? 28
-            : r === 'UR'
-              ? 30
-              : r === 'SSR'
-                ? 24
-                : r === 'SR'
-                  ? 20
-                  : 18;
-      const samples = Math.min(count, maxSamples);
-      for (let s = 0; s < samples; s++) {
-        const isFoil = s < foilCount && (count === samples ? true : rng.next() < foilRate);
-        registerSampleCard(r, isFoil, true);
-      }
+      // レア加工・エラーは実際の出現数から優先的に記録（上限あり）
+      const sampleErr = Math.min(errCount, 3);
+      for (let i = 0; i < sampleErr; i++) registerSampleCard(r, 'ERROR', true);
+      const sampleRel = Math.min(relCount, 4);
+      for (let i = 0; i < sampleRel; i++) registerSampleCard(r, 'RELIEF', true);
+      const samplePri = Math.min(priCount, 5);
+      for (let i = 0; i < samplePri; i++) registerSampleCard(r, 'PRISM', true);
 
-      // 残り分の図鑑登録カウント近似（10,000種を高速かつ滑らかに埋める）
-      if (count > samples && localDiscovered.size < TOTAL_CARDS - 1) {
-        const pool = CARDS_BY_RARITY[r];
-        const extraDraws = count - samples;
-        const pMiss = Math.pow(1 - 1 / pool.length, extraDraws);
-        // 1フレームで最大120枚ずつ走査して60fpsを維持
-        const targetNew = Math.max(0, Math.min(120, Math.round(pool.length * (1 - pMiss))));
-        let added = 0;
-        const startIdx = Math.floor(rng.next() * pool.length);
-        for (let step = 0; step < Math.min(pool.length, 320) && added < targetNew; step++) {
-          const picked = pool[(startIdx + step) % pool.length];
-          if (localDiscovered.has(picked.id)) continue;
-          const isFoil = rng.next() < foilRate;
-          localDiscovered.add(picked.id);
-          newCardIds.push(picked.id);
-          const price = isFoil ? foilPrice : normalPrice;
-          bonusEarned += computeFirstDiscoveryBonus(price);
-          cardCountDeltas.set(picked.id, (cardCountDeltas.get(picked.id) ?? 0) + 1);
-          if (isFoil && !localFoilDiscovered.has(picked.id)) {
-            localFoilDiscovered.add(picked.id);
-            newFoilCardIds.push(picked.id);
-          }
-          added++;
-        }
-      }
+      // 通常＆フォイルのサンプリング上限を抑え、一瞬でコンプさせない
+      const cap =
+        r === 'SEC' ? 3 : r === 'LR' ? 4 : r === 'UR' ? 6 : r === 'SSR' ? 8 : r === 'SR' ? 10 : 14;
+      const sampleFoil = Math.min(foilCount, Math.ceil(cap * 0.45));
+      const sampleNorm = Math.min(normCount, cap - sampleFoil);
+      for (let i = 0; i < sampleFoil; i++) registerSampleCard(r, 'FOIL', true);
+      for (let i = 0; i < sampleNorm; i++) registerSampleCard(r, 'NORMAL', false);
     }
   }
 
@@ -406,6 +420,7 @@ export function simulatePackBatch(params: {
     bonusEarned,
     newCardIds,
     newFoilCardIds,
+    newFinishEntries,
     rarityAdded,
     notablePulls,
     cardCountDeltas,

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { getCardById } from '../../data/cardCatalog';
-import { RARITY_TIER } from '../../types/card';
+import { RARITY_TIER, type CardFinish } from '../../types/card';
 import { SHOWCASE_SLOTS } from '../../types/game';
-import { createCardHoloMaterial, getCardBackTexture } from '../cards/CardHoloShader';
+import { createCardHoloMaterial, finishToShaderType, getCardBackTexture } from '../cards/CardHoloShader';
 import { getCardTexture } from '../cards/CardTextureCompositor';
 
 interface SlotVisual {
@@ -11,6 +11,7 @@ interface SlotVisual {
   material: THREE.ShaderMaterial | null;
   currentCardId: number | null;
   currentFoil: boolean;
+  currentFinish: CardFinish;
 }
 
 /**
@@ -127,17 +128,19 @@ export class ShowcaseWall {
         material: null,
         currentCardId: null,
         currentFoil: false,
+        currentFinish: 'NORMAL',
       });
     }
   }
 
-  public sync(showcase: (number | null)[], showcaseFoil: boolean[]) {
+  public sync(showcase: (number | null)[], showcaseFoil: boolean[], showcaseFinish?: CardFinish[]) {
     for (let i = 0; i < SHOWCASE_SLOTS; i++) {
       const slot = this.slots[i];
       const nextId = showcase[i] ?? null;
       const nextFoil = showcaseFoil[i] ?? false;
+      const nextFinish: CardFinish = showcaseFinish?.[i] ?? (nextFoil ? 'FOIL' : 'NORMAL');
 
-      if (slot.currentCardId === nextId && slot.currentFoil === nextFoil) continue;
+      if (slot.currentCardId === nextId && slot.currentFinish === nextFinish) continue;
 
       if (slot.material) {
         slot.material.dispose();
@@ -146,16 +149,18 @@ export class ShowcaseWall {
 
       slot.currentCardId = nextId;
       slot.currentFoil = nextFoil;
+      slot.currentFinish = nextFinish;
 
       if (nextId === null) {
         slot.cardMesh.material = this.backMat;
       } else {
         const def = getCardById(nextId);
-        const tex = getCardTexture(nextId, nextFoil, def.isUniqueSerial ? '0001 / 0001' : undefined);
+        const tex = getCardTexture(nextId, nextFinish, def.isUniqueSerial ? '0001 / 0001' : undefined);
         const mat = createCardHoloMaterial({
           texture: tex,
           rarityTier: RARITY_TIER[def.rarity],
-          isFoil: nextFoil,
+          isFoil: nextFinish !== 'NORMAL',
+          finishType: finishToShaderType(nextFinish),
         });
         slot.material = mat;
         slot.cardMesh.material = mat;

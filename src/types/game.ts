@@ -1,4 +1,4 @@
-import type { Rarity } from './card';
+import type { CardFinish, Rarity } from './card';
 
 export type GameMode = 'standard' | 'random';
 
@@ -76,6 +76,7 @@ export interface ToastItem {
   cardId: number;
   nameJa: string;
   rarity: Rarity;
+  finish: CardFinish;
   isFoil: boolean;
   isNew: boolean;
   price: number;
@@ -103,6 +104,9 @@ export interface ClearStats {
   omegaCardId: number;
   isNewOmegaInArchive: boolean;
   omegaFoundCount: number;
+  allPacksCleared: boolean;
+  variationsCount: number;
+  errorCardsFound: number;
   totalEarnedMoney: number;
   discoveredCount: number;
   foilDiscoveredCount: number;
@@ -110,8 +114,8 @@ export interface ClearStats {
   autoOpenedPacks: number;
 }
 
-export interface SaveDataV2 {
-  version: 2;
+export interface SaveDataV3 {
+  version: 3;
   mode: GameMode;
   money: number;
   totalEarnedMoney: number;
@@ -121,6 +125,8 @@ export interface SaveDataV2 {
   omegaPackIndex: number;
   targetOmegaCardId: number;
   omegaPending: boolean;
+  omegaFoundInRun: boolean;
+  allPacksCleared: boolean;
   cleared: boolean;
   clearStats: ClearStats | null;
   playTimeSeconds: number;
@@ -129,10 +135,12 @@ export interface SaveDataV2 {
   upgrades: UpgradeId[];
   autoProtectSR: boolean;
   discovered: number[]; // card IDs (1..10000)
-  discoveredFoil: number[]; // card IDs found as foil
+  discoveredFoil: number[]; // card IDs found as non-normal
+  discoveredFinishes: Record<number, number>; // cardId -> 5-bit mask (NORMAL..ERROR)
   countsByCard: Record<number, number>; // total pulled count per card
   showcase: (number | null)[]; // 12 wall slots
   showcaseFoil: boolean[]; // 12 slot foil flags
+  showcaseFinish: CardFinish[]; // 12 slot finish types
   settings: GameSettings;
   rarityCounts: Record<Rarity, number>;
 }
@@ -146,6 +154,7 @@ export interface GameSettings {
 
 export const TOTAL_PACKS = 10_000_000;
 export const TOTAL_CARDS = 10_000;
+export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 5;
 export const CARDS_PER_PACK = 5;
 export const SHOWCASE_SLOTS = 12;
 export const OMEGA_CARD_ID = 10_000;

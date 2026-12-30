@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARD_CATALOG, CARD_MAP, CARDS_BY_CHAPTER, OMEGA_CATALOG } from '../../data/cardCatalog';
+import { CARD_CATALOG, CARD_MAP, CARDS_BY_CHAPTER, CARDS_BY_RARITY, OMEGA_CATALOG } from '../../data/cardCatalog';
 import { RARITY_META, type Rarity } from '../../types/card';
 import { OMEGA_CARD_ID, OMEGA_TOTAL_COUNT, TOTAL_CARDS } from '../../types/game';
 
@@ -73,5 +73,24 @@ describe('CARD_CATALOG (10,000種・10章・9階層マスター整合性)', () =
     expect(oCodes.size).toBe(11);
     expect(oJa.size).toBe(11);
     expect(oEn.size).toBe(11);
+  });
+
+  it('全10,000種＋追加OMEGA10種が物語メタデータ（flavorJa/eraJa/sourceJa/secretNoteJa）を持ち、全10章が最初から抽選対象', () => {
+    for (const c of [...CARD_CATALOG, ...OMEGA_CATALOG]) {
+      expect(c.flavorJa.trim().length, `Missing flavorJa: ${c.code}`).toBeGreaterThan(0);
+      expect(c.eraJa.trim().length, `Missing eraJa: ${c.code}`).toBeGreaterThan(0);
+      expect(c.sourceJa.trim().length, `Missing sourceJa: ${c.code}`).toBeGreaterThan(0);
+      expect(c.secretNoteJa.trim().length, `Missing secretNoteJa: ${c.code}`).toBeGreaterThan(0);
+      expect(c.relatedIds.length, `Missing relatedIds: ${c.code}`).toBeGreaterThan(0);
+      for (const relId of c.relatedIds) {
+        expect(CARD_MAP.has(relId), `Invalid relatedId ${relId} on ${c.code}`).toBe(true);
+      }
+    }
+
+    const cChapters = new Set(CARDS_BY_RARITY.C.map((c) => c.chapter));
+    expect(cChapters.size).toBe(10);
+    for (let ch = 1; ch <= 10; ch++) {
+      expect(cChapters.has(ch)).toBe(true);
+    }
   });
 });

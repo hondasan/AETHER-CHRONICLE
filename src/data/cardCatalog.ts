@@ -1,5 +1,5 @@
 import type { Attribute, CardCategory, CardDefinition, Rarity } from '../types/card';
-import { ATTRIBUTE_META, RARITY_META } from '../types/card';
+import { CHAPTER_META, ATTRIBUTE_META, RARITY_META } from '../types/card';
 import {
   ATTRIBUTE_PREFIXES,
   CATEGORY_NOUNS,
@@ -175,6 +175,40 @@ function build10000Catalog(): CardDefinition[] {
       const flavorEnd = FLAVOR_ENDINGS[Math.floor(rng() * FLAVOR_ENDINGS.length)];
       const flavorJa = `${flavorSubj}${flavorEnd}`;
 
+      // 純粋ファンタジー年代記の考察メタデータ
+      const chapterSources = [
+        '',
+        '創世回廊・第一石板',
+        '水没聖堂・鐘楼記録',
+        '聖都公文書館・白亜書簡',
+        '機巧院・設計草稿',
+        '灰燼戦線・従軍日誌',
+        '星暦観測塔・観測手記',
+        '鏡界書庫・禁書断片',
+        '軌道防衛本部・観測録',
+        '紅蝕戦役・終戦証言',
+        '原典書庫・最終余白',
+      ];
+      const secretFragments = [
+        '「……鐘を二度鳴らしたのは龍ではない。白亜の天蓋から降りた天使の方だ。」',
+        '「ノアの最後の設計図には、星ではなく地底の底を指す矢印が引かれていた。」',
+        '「灰の底で最初に芽吹いたのは、紅蝕の夜に折れた大戟のそばだった。」',
+        '「天球儀から外された一枚の歯車は、今も水没聖堂の底で静かに回っている。」',
+        '「第十三章を閉じた鎖は、外からではなく内側から掛けられていた。」',
+      ];
+      const eraStart = (chapter - 1) * 950 + 40;
+      const eraYear = Math.min(9999, eraStart + Math.floor((slot / 1000) * 860));
+      const eraJa = `星暦 ${String(eraYear).padStart(4, '0')}年・${CHAPTER_META[chapter - 1].nameJa}`;
+      const sourceJa = chapterSources[chapter];
+      const secretNoteJa = secretFragments[(id + chapter) % secretFragments.length];
+      const bossId = chapter === 10 ? 10000 : chapter * 1000;
+      const neighborId = slot < 999 ? id + 1 : id - 1;
+      const crossChapterId = ((chapter % 9) + 1) * 1000;
+      const relatedIds =
+        id === bossId
+          ? [neighborId, crossChapterId]
+          : [bossId, neighborId];
+
       // カード固有アートスタイル（色相・彩度・明度・ズーム・オフセット・反転・紋章）
       const hueShift = Math.round((rng() - 0.5) * 56);
       const satShift = Number((0.86 + rng() * 0.38).toFixed(2));
@@ -204,6 +238,10 @@ function build10000Catalog(): CardDefinition[] {
         atk,
         def,
         flavorJa,
+        eraJa,
+        sourceJa,
+        secretNoteJa,
+        relatedIds,
         basePrice: rarityMeta.basePrice,
         artPath,
         artStyle: {

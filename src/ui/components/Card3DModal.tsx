@@ -1,9 +1,17 @@
 import { useEffect, useState, useRef } from 'react';
-import { X, Sparkles, Frame, Check } from 'lucide-react';
+import { X, Sparkles, Frame, Check, Lock } from 'lucide-react';
 import { getCardById } from '../../data/cardCatalog';
 import { renderCardDataUrlAsync } from '../../engine/cards/CardTextureCompositor';
 import { useGameStore } from '../../game/store';
-import { ATTRIBUTE_META, CATEGORY_META, RARITY_META } from '../../types/card';
+import {
+  ATTRIBUTE_META,
+  CATEGORY_META,
+  FINISH_BIT,
+  FINISH_META,
+  FINISH_ORDER,
+  RARITY_META,
+  type CardFinish,
+} from '../../types/card';
 import { SHOWCASE_SLOTS } from '../../types/game';
 import { computeCardSellPrice } from '../../game/economy';
 import { formatYen } from '../../utils/format';
@@ -11,12 +19,12 @@ import { soundEngine } from '../../audio/soundEngine';
 
 export function Card3DModal() {
   const cardId = useGameStore((s) => s.selectedCardIdForModal);
-  const isFoilModal = useGameStore((s) => s.selectedCardFoilForModal);
+  const finishModal = useGameStore((s) => s.selectedCardFinishForModal);
   const screen = useGameStore((s) => s.screen);
   const omegaArchive = useGameStore((s) => s.omegaArchive);
   const openCardModal = useGameStore((s) => s.openCardModal);
   const discovered = useGameStore((s) => s.discovered);
-  const discoveredFoil = useGameStore((s) => s.discoveredFoil);
+  const discoveredFinishes = useGameStore((s) => s.discoveredFinishes);
   const countsByCard = useGameStore((s) => s.countsByCard);
   const upgrades = useGameStore((s) => s.upgrades);
   const showcase = useGameStore((s) => s.showcase);
@@ -24,13 +32,13 @@ export function Card3DModal() {
 
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
-  const [useFoilView, setUseFoilView] = useState(isFoilModal);
+  const [activeFinish, setActiveFinish] = useState<CardFinish>(finishModal);
   const [showSlotPicker, setShowSlotPicker] = useState(false);
   const cardBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setUseFoilView(isFoilModal);
-  }, [cardId, isFoilModal]);
+    setActiveFinish(finishModal);
+  }, [cardId, finishModal]);
 
   useEffect(() => {
     if (cardId === null) {
@@ -41,7 +49,7 @@ export function Card3DModal() {
     const def = getCardById(cardId);
     renderCardDataUrlAsync(
       cardId,
-      useFoilView,
+      def.rarity === 'OMEGA' ? 'RELIEF' : activeFinish,
       def.isUniqueSerial ? '0001 / 0001' : undefined
     ).then((url) => {
       if (alive) setImgUrl(url);
@@ -49,7 +57,7 @@ export function Card3DModal() {
     return () => {
       alive = false;
     };
-  }, [cardId, useFoilView]);
+  }, [cardId, activeFinish]);
 
   if (cardId === null) return null;
 
@@ -57,10 +65,12 @@ export function Card3DModal() {
   const rar = RARITY_META[card.rarity];
   const attr = ATTRIBUTE_META[card.attribute];
   const cat = CATEGORY_META[card.category];
-  const hasFoil = discoveredFoil.includes(cardId);
   const isOmega = card.rarity === 'OMEGA';
+  const finishMask = isOmega ? 31 : discoveredFinishes[cardId] ?? 1;
+  const hasErrorUnlocked = isOmega || (finishMask & FINISH_BIT.ERROR) !== 0;
+  const showMarginWhisper = isOmega || (activeFinish === 'ERROR' && hasErrorUnlocked);
   const count = isOmega ? (omegaArchive.collected[cardId]?.count ?? 0) : (countsByCard[cardId] ?? 0);
-  const sellVal = computeCardSellPrice(card.rarity, useFoilView, discovered.length, upgrades);
+  const sellVal = computeCardSellPrice(card.rarity, activeFinish, discovered.length, upgrades);
 
   const handleMove = (clientX: number, clientY: number) => {
     const el = cardBoxRef.current;
@@ -76,11 +86,20 @@ export function Card3DModal() {
     });
   };
 
+  const glareGradient =
+    activeFinish === 'ERROR'
+      ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.8) 0%, rgba(244,63,94,0.48) 28%, rgba(56,189,248,0.32) 56%, transparent 88%)`
+      : activeFinish === 'RELIEF' || isOmega
+        ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(253,224,71,0.52) 26%, rgba(232,121,249,0.34) 52%, transparent 86%)`
+        : activeFinish === 'PRISM'
+          ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(103,232,249,0.52) 28%, rgba(192,132,252,0.4) 56%, transparent 88%)`
+          : `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(125,211,252,0.4) 24%, rgba(244,114,182,0.3) 48%, rgba(250,204,21,0.22) 68%, transparent 88%)`;
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/78 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={() => openCardModal(null)} />
 
-      <div className="relative z-10 w-full max-w-3xl flex flex-col md:flex-row items-center gap-5 md:gap-8 bg-[#0f131a]/95 border-2 border-neutral-600 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto facility-scroll">
+      <div className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row items-center gap-5 md:gap-7 bg-[#0f131a]/96 border-2 border-neutral-600 p-4 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto facility-scroll">
         <button
           type="button"
           onClick={() => openCardModal(null)}
@@ -92,7 +111,7 @@ export function Card3DModal() {
 
         {/* 左: 3D傾きホログラムカード鑑賞エリア */}
         <div
-          className="shrink-0 w-[235px] sm:w-[290px]"
+          className="shrink-0 w-[225px] sm:w-[275px]"
           style={{ perspective: '1000px' }}
           onPointerMove={(e) => handleMove(e.clientX, e.clientY)}
           onPointerLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 })}
@@ -121,8 +140,7 @@ export function Card3DModal() {
               </div>
             )}
 
-            {/* リアルタイムホログラムグレアオーバーレイ */}
-            {(useFoilView ||
+            {(activeFinish !== 'NORMAL' ||
               isOmega ||
               card.rarity === 'SEC' ||
               card.rarity === 'LR' ||
@@ -131,8 +149,8 @@ export function Card3DModal() {
               <div
                 className="absolute inset-0 pointer-events-none mix-blend-screen"
                 style={{
-                  opacity: isOmega ? 0.62 : useFoilView ? 0.5 : 0.3,
-                  background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(125,211,252,0.4) 24%, rgba(244,114,182,0.3) 48%, rgba(250,204,21,0.22) 68%, transparent 88%)`,
+                  opacity: isOmega ? 0.62 : activeFinish === 'ERROR' ? 0.56 : 0.45,
+                  background: glareGradient,
                 }}
               />
             )}
@@ -142,7 +160,7 @@ export function Card3DModal() {
           </div>
         </div>
 
-        {/* 右: 詳細情報 & ショーケース配置 */}
+        {/* 右: 詳細情報 & 5種加工切替 */}
         <div className="flex-1 w-full text-white min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -161,76 +179,88 @@ export function Card3DModal() {
             <span className="text-xs font-mono-tech text-neutral-400">{card.code}</span>
           </div>
 
-          <h3 className="mt-2.5 text-xl sm:text-2xl font-black leading-tight">
-            {card.nameJa}
-          </h3>
-          <div className="text-xs font-mono-tech text-amber-300 mt-0.5">
-            {card.nameEn}
+          <h3 className="mt-2 text-xl sm:text-2xl font-black leading-tight">{card.nameJa}</h3>
+          <div className="text-xs font-mono-tech text-amber-300 mt-0.5">{card.nameEn}</div>
+
+          <div className="mt-2.5 p-3 bg-white/5 border border-white/10 text-xs sm:text-sm text-neutral-200 leading-relaxed">
+            <p>{card.flavorJa}</p>
+            <div className="mt-2 text-right text-[10px] italic text-neutral-400">
+              — {card.eraJa}『{card.sourceJa}』
+            </div>
           </div>
 
-          <div className="mt-3 p-3 bg-white/5 border border-white/10 text-sm text-neutral-200 leading-relaxed">
-            {card.flavorJa}
-          </div>
+          {/* エラー仕様・OMEGAでのみさりげなく浮かび上がる余白メモ */}
+          {showMarginWhisper && (
+            <p className="mt-1.5 pl-2.5 border-l border-rose-500/45 text-[11px] italic text-rose-200/80 leading-relaxed">
+              {card.secretNoteJa}
+            </p>
+          )}
 
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-mono-tech">
+          <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs font-mono-tech">
             <div className="p-2 bg-white/5 border border-white/10">
-              <div className="text-neutral-400 text-[10px]">CATEGORY / TRIBE</div>
+              <div className="text-neutral-400 text-[9px]">CATEGORY / TRIBE</div>
               <div className="font-bold mt-0.5">{cat.labelJa} / {card.tribeJa}</div>
             </div>
             <div className="p-2 bg-white/5 border border-white/10">
-              <div className="text-neutral-400 text-[10px]">STATUS</div>
+              <div className="text-neutral-400 text-[9px]">STATUS</div>
               <div className="font-bold mt-0.5">
                 {card.atk !== null ? `ATK ${card.atk} / DEF ${card.def}` : `COST ${card.cost}`}
               </div>
             </div>
             <div className="p-2 bg-white/5 border border-white/10">
-              <div className="text-neutral-400 text-[10px]">TOTAL PULLED</div>
+              <div className="text-neutral-400 text-[9px]">TOTAL PULLED</div>
               <div className="font-bold mt-0.5">{count.toLocaleString()} 枚</div>
             </div>
             <div className="p-2 bg-white/5 border border-white/10">
-              <div className="text-neutral-400 text-[10px]">BUYBACK PRICE</div>
+              <div className="text-neutral-400 text-[9px]">BUYBACK ({FINISH_META[activeFinish].shortJa})</div>
               <div className="font-bold mt-0.5 text-yellow-300">
                 {isOmega ? 'PRICELESS (1/1)' : formatYen(sellVal)}
               </div>
             </div>
           </div>
 
-          {/* フォイル切替 */}
-          {hasFoil && !isOmega && (
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setUseFoilView(false)}
-                className={`px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                  !useFoilView
-                    ? 'bg-white text-[#111315] border-white'
-                    : 'bg-transparent text-neutral-300 border-neutral-600'
-                }`}
-              >
-                通常版
-              </button>
-              <button
-                type="button"
-                onClick={() => setUseFoilView(true)}
-                className={`px-3 py-1.5 text-xs font-bold border flex items-center gap-1 cursor-pointer ${
-                  useFoilView
-                    ? 'bg-yellow-400 text-[#111315] border-yellow-400'
-                    : 'bg-transparent text-yellow-300 border-yellow-500/60'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                フォイル版
-              </button>
+          {/* 5種加工切替タブ */}
+          {!isOmega && (
+            <div className="mt-3">
+              <div className="text-[10px] font-mono-tech text-neutral-400 mb-1 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-yellow-400" />
+                加工バリエーション切替（所持済み）
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {FINISH_ORDER.map((f) => {
+                  const meta = FINISH_META[f];
+                  const unlocked = (finishMask & FINISH_BIT[f]) !== 0;
+                  const active = activeFinish === f;
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => unlocked && setActiveFinish(f)}
+                      className={`px-2 py-1 text-[10px] font-bold border transition flex items-center gap-1 ${
+                        active
+                          ? 'bg-yellow-400 text-[#111315] border-yellow-300 cursor-pointer'
+                          : unlocked
+                            ? 'bg-white/10 text-white border-neutral-500 hover:bg-white/20 cursor-pointer'
+                            : 'bg-black/40 text-neutral-600 border-neutral-800 cursor-not-allowed'
+                      }`}
+                    >
+                      {!unlocked && <Lock className="w-2.5 h-2.5" />}
+                      <span>{meta.shortJa}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
           {/* 壁面ショーケース展示設定（プレイ中のみ表示） */}
           {screen === 'playing' && (
-            <div className="mt-4">
+            <div className="mt-3.5">
               <button
                 type="button"
                 onClick={() => setShowSlotPicker((v) => !v)}
-                className="w-full py-2.5 px-4 bg-yellow-400 hover:bg-yellow-300 text-[#111315] font-black text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition"
+                className="w-full py-2 px-4 bg-yellow-400 hover:bg-yellow-300 text-[#111315] font-black text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition"
               >
                 <Frame className="w-4 h-4" />
                 壁面ショーケースに飾る（枠 1〜12）
@@ -248,7 +278,7 @@ export function Card3DModal() {
                         onClick={() => {
                           soundEngine.unlock();
                           soundEngine.playPurchase();
-                          setShowcaseSlot(idx, cardId, useFoilView || isOmega);
+                          setShowcaseSlot(idx, cardId, isOmega ? 'RELIEF' : activeFinish);
                           setShowSlotPicker(false);
                         }}
                         className={`py-2 text-xs font-mono-tech font-bold border cursor-pointer flex items-center justify-center ${

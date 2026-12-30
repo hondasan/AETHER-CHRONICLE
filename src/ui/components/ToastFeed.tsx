@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { useGameStore } from '../../game/store';
-import { RARITY_META } from '../../types/card';
+import { FINISH_META, RARITY_META } from '../../types/card';
 import { formatYenCompact } from '../../utils/format';
 
 export function ToastFeed() {
@@ -32,7 +32,7 @@ export function ToastFeed() {
         return (
           <div
             key={t.id}
-            onClick={() => openCardModal(t.cardId, t.isFoil)}
+            onClick={() => openCardModal(t.cardId, t.finish)}
             className="pointer-events-auto animate-toast-in bg-[#111315]/92 text-white border-l-4 px-2.5 py-2 shadow-lg backdrop-blur-sm flex items-center gap-2 cursor-pointer hover:bg-[#1a1e24] transition"
             style={{ borderLeftColor: meta.color }}
           >
@@ -47,6 +47,14 @@ export function ToastFeed() {
                 {t.isNew && (
                   <span className="text-[9px] px-1 bg-yellow-400 text-[#111315] font-black leading-tight">
                     NEW
+                  </span>
+                )}
+                {t.finish !== 'NORMAL' && t.finish !== 'FOIL' && (
+                  <span
+                    className="shrink-0 whitespace-nowrap text-[8px] px-1 font-black leading-tight font-mono-tech text-[#111315] rounded-[2px]"
+                    style={{ backgroundColor: FINISH_META[t.finish].color }}
+                  >
+                    {FINISH_META[t.finish].shortJa}
                   </span>
                 )}
                 {t.isFoil && <Sparkles className="w-3 h-3 text-yellow-300 shrink-0" />}
