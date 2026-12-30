@@ -1,5 +1,6 @@
 import type { Attribute, CardCategory, CardDefinition, Rarity } from '../types/card';
 import { ATTRIBUTE_META, RARITY_META } from '../types/card';
+import { generateCardAbility } from './abilityTemplates';
 
 function makeCode(chapter: number, indexInChapter: number): string {
   return `S${String(chapter).padStart(2, '0')}-${String(indexInChapter).padStart(4, '0')}`;
@@ -490,6 +491,10 @@ export function buildOmegaCards(): CardDefinition[] {
       cost: s.cost,
       atk: s.atk,
       def: s.def,
+      abilityKeywords: ['原典', '超越', '不滅'],
+      abilityJa:
+        '【原典】このカードが場に出た時、すべての制限と打ち消しを無視し、場の他のカードの効果をこのターン中無効にする。自分のターン終了時、山札から任意の1枚を手札に加えてよい。',
+      editionTag: 'EX-00',
       flavorJa: s.flavorJa,
       eraJa: '星暦 9999年・終焉原典',
       sourceJa: '原典書庫・第零封函',
@@ -510,6 +515,9 @@ export function buildOmegaCards(): CardDefinition[] {
         accentColor: attrMeta.primary,
         secondaryColor: attrMeta.secondary,
         flipX: false,
+        frameStyle: s.id % 5,
+        cornerOrnament: 3,
+        paperGrain: 0.25,
       },
     };
   });
@@ -558,12 +566,64 @@ export function buildSpecialCards(): CardDefinition[] {
     9000: [4000, 8975, 10000],
   };
 
+  const bespokeAbilities: Record<number, { keywords: string[]; text: string }> = {
+    10000: {
+      keywords: ['原典', '超越', '創世'],
+      text: '【原典】このカードの召喚・効果はあらゆる裁定で打ち消されない。登場時、お互いの場と墓地を初期化し、自分は山札から任意の3枚を選んで手札に加える。',
+    },
+    1000: {
+      keywords: ['深淵共鳴', '封絶', '守護'],
+      text: '登場時、場の光属性ユニットすべてのATKをターン終了時まで0にする。このカードが場にいる限り、相手が墓地からカードを戻すたび相手はライフを1失う。',
+    },
+    2000: {
+      keywords: ['聖光', '結界', '再生'],
+      text: '登場時、自分のライフを4点回復し、味方全員に「破壊されない」を与える。自分のターン開始時、場に光輪カウンターが12個あれば対戦に勝利する。',
+    },
+    3000: {
+      keywords: ['機動', '過負荷', '装甲'],
+      text: '登場時、山札から装置を2枚まで場に出す。起動（充電3）：相手ユニットすべてに1500ダメージを与え、そのターン中、相手の防衛能力をすべて無効化する。',
+    },
+    4000: {
+      keywords: ['灼熱', '貫通', '灰燼'],
+      text: '登場時、このカード以外のすべてのユニットに1200ダメージ。この効果で破壊されたカード1枚につき、このカードのATKは永続で+400される。',
+    },
+    5000: {
+      keywords: ['星刻', '占星', '干渉'],
+      text: '自分のターンに1度、ターンを強制的に終了させてもよい。そうした場合、星刻カウンターを2個得て、追加の自分のターンを1度だけ開始する。',
+    },
+    6000: {
+      keywords: ['禁書', '魂縛', '反響'],
+      text: '装備時、または発動時、相手の山札の上から7枚を追放する。追放されたカードの中に同名または同章のカードがあれば、カードを2枚引く。',
+    },
+    7000: {
+      keywords: ['聖遺', '結界', '貫通'],
+      text: '装備ユニットは+1200/+800と「貫通」を得る。装備ユニットが攻撃する時、場の領域または障壁を1枚選んで破壊する。',
+    },
+    8000: {
+      keywords: ['炉心', '演算', '過負荷'],
+      text: '常在：自分が支払う起動コストを2軽減する（最小1）。自分のターン終了時、充電カウンターを3個消費して山札から1枚引き、追加ドローを得る。',
+    },
+    9000: {
+      keywords: ['速攻', '貫通', '残響'],
+      text: '登場時、自分の墓地にあるコスト5以下のユニット1体を攻撃表示で呼び戻す。このカードが攻撃するたび、味方全員は+300/+0を得る。',
+    },
+  };
+
   return HANDCRAFTED_SPECS.map((s) => {
     const chapter = Math.ceil(s.id / 1000);
     const indexInChapter = ((s.id - 1) % 1000) + 1;
     const attrMeta = ATTRIBUTE_META[s.attribute];
     const rarityMeta = RARITY_META[s.rarity];
-    const eraYear = 120 + (chapter - 1) * 980 + ((s.id * 37) % 450);
+    const rawYear = 120 + (chapter - 1) * 980 + ((s.id * 37) % 450);
+    const eraYear =
+      rawYear >= 4900 && rawYear <= 4999
+        ? 5000 + (rawYear - 4900)
+        : Math.min(9999, rawYear);
+    const seedPick = () => ((s.id * 2654435761) >>> 0) / 4294967296;
+    const bespoke = bespokeAbilities[s.id];
+    const ab = bespoke
+      ? { abilityKeywords: bespoke.keywords, abilityJa: bespoke.text }
+      : generateCardAbility(s.attribute, s.category, s.rarity, seedPick);
     return {
       id: s.id,
       chapter,
@@ -577,12 +637,15 @@ export function buildSpecialCards(): CardDefinition[] {
       cost: s.cost,
       atk: s.atk,
       def: s.def,
+      abilityKeywords: ab.abilityKeywords,
+      abilityJa: ab.abilityJa,
+      editionTag: s.rarity === 'OMEGA' ? 'EX-00' : s.rarity === 'SEC' ? 'ARC' : '1ST',
       flavorJa: s.flavorJa,
-      eraJa: `星暦 ${String(Math.min(9999, eraYear)).padStart(4, '0')}年`,
+      eraJa: `星暦 ${String(eraYear).padStart(4, '0')}年`,
       sourceJa: chapterSources[chapter],
       secretNoteJa:
         secretNotes[s.id] ??
-        `「……${chapterSources[chapter]}の余白に記された年は${Math.min(9999, eraYear)}年ではなく、書き換え後の数値らしい。」`,
+        `「……${chapterSources[chapter]}の余白に記された年は${eraYear}年ではなく、書き換え後の数値らしい。」`,
       relatedIds: relatedMap[s.id] ?? [chapter * 1000, ((chapter % 9) + 1) * 1000],
       basePrice: rarityMeta.basePrice,
       artPath: s.artPath,
@@ -599,6 +662,9 @@ export function buildSpecialCards(): CardDefinition[] {
         accentColor: attrMeta.primary,
         secondaryColor: attrMeta.secondary,
         flipX: false,
+        frameStyle: s.id % 5,
+        cornerOrnament: s.rarity === 'OMEGA' ? 3 : s.rarity === 'SEC' ? 2 : 1,
+        paperGrain: s.rarity === 'UR' ? 0.35 : 0.2,
       },
     };
   });

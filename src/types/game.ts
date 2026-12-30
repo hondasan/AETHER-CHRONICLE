@@ -154,7 +154,7 @@ export interface GameSettings {
 
 export const TOTAL_PACKS = 10_000_000;
 export const TOTAL_CARDS = 10_000;
-export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 5;
+export const TOTAL_FINISH_VARIATIONS = TOTAL_CARDS * 10;
 export const CARDS_PER_PACK = 5;
 export const SHOWCASE_SLOTS = 12;
 export const OMEGA_CARD_ID = 10_000;

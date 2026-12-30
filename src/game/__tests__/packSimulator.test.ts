@@ -135,7 +135,7 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
     expect(discovered.size).toBeLessThan(10_000);
   });
 
-  it('5種加工（NORMAL/FOIL/PRISM/RELIEF/ERROR）の抽選が機能する', () => {
+  it('全10種加工（NORMAL〜ERROR）の抽選が機能する', () => {
     const rng = new SeededRng(2026);
     const seen = new Set<string>();
     const ctx = {
@@ -145,7 +145,7 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
       upgrades: [],
       autoProtectSR: false,
     };
-    for (let p = 1; p <= 800; p++) {
+    for (let p = 1; p <= 1600; p++) {
       const res = pullSinglePack(p, 9_999_999, rng, ctx);
       for (const c of res.cards) {
         seen.add(c.finish);
@@ -153,8 +153,13 @@ describe('packSimulator & 10,000,000パック完全ランダム OMEGA 封入保�
     }
     expect(seen.has('NORMAL')).toBe(true);
     expect(seen.has('FOIL')).toBe(true);
+    expect(seen.has('SEPIA')).toBe(true);
+    expect(seen.has('NOIR')).toBe(true);
+    expect(seen.has('FULLART')).toBe(true);
     expect(seen.has('PRISM')).toBe(true);
+    expect(seen.has('SEAL')).toBe(true);
     expect(seen.has('RELIEF')).toBe(true);
+    expect(seen.has('AURORA')).toBe(true);
   });
 
   it('1パック目から深層限定なし・全10章が完全ランダムで排出される', () => {

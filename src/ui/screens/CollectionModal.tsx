@@ -73,6 +73,7 @@ export function CollectionModal() {
           c.code.toLowerCase().includes(q) ||
           c.eraJa.toLowerCase().includes(q) ||
           c.flavorJa.toLowerCase().includes(q) ||
+          c.abilityJa.toLowerCase().includes(q) ||
           String(c.id).includes(q)
         );
       }
@@ -116,7 +117,7 @@ export function CollectionModal() {
         <div className="bg-[#111315] text-white px-4 py-3 flex items-center justify-between gap-3">
           <div>
             <div className="text-[10px] font-mono-tech text-yellow-400 tracking-widest">
-              AETHER CHRONICLE // ARCHIVE DEX (50,000 VARIATIONS)
+              AETHER CHRONICLE // ARCHIVE DEX (100,000 VARIATIONS)
             </div>
             <div className="flex items-baseline gap-2.5 sm:gap-3 flex-wrap">
               <h2 className="text-base sm:text-lg font-black">カード図鑑</h2>
@@ -243,7 +244,7 @@ export function CollectionModal() {
                   }}
                   className="px-2 py-1.5 text-[11px] font-bold bg-neutral-100 border border-neutral-300 cursor-pointer"
                 >
-                  <option value="ALL">全加工 (5)</option>
+                  <option value="ALL">全加工 (10)</option>
                   {FINISH_ORDER.map((f) => (
                     <option key={f} value={f}>
                       {FINISH_META[f].labelJa}
@@ -291,15 +292,9 @@ export function CollectionModal() {
                     const owned = discoveredSet.has(c.id);
                     const mask = discoveredFinishes[c.id] ?? 0;
                     const bestFinish: CardFinish =
-                      mask & FINISH_BIT.ERROR
-                        ? 'ERROR'
-                        : mask & FINISH_BIT.RELIEF
-                          ? 'RELIEF'
-                          : mask & FINISH_BIT.PRISM
-                            ? 'PRISM'
-                            : mask & FINISH_BIT.FOIL
-                              ? 'FOIL'
-                              : 'NORMAL';
+                      [...FINISH_ORDER]
+                        .reverse()
+                        .find((f) => (mask & FINISH_BIT[f]) !== 0) ?? 'NORMAL';
                     const rar = RARITY_META[c.rarity];
                     const cnt = countsByCard[c.id] ?? 0;
 
@@ -351,8 +346,8 @@ export function CollectionModal() {
                               ) : null}
                             </div>
                             <div className="absolute bottom-1 left-1 right-1">
-                              {/* 5種加工インジケータドット */}
-                              <div className="flex items-center gap-0.5 mb-0.5">
+                              {/* 10種加工インジケータドット（2段×5） */}
+                              <div className="grid grid-cols-5 gap-[2px] w-fit mb-0.5">
                                 {FINISH_ORDER.map((f) => (
                                   <span
                                     key={f}
@@ -361,7 +356,7 @@ export function CollectionModal() {
                                       backgroundColor:
                                         (mask & FINISH_BIT[f]) !== 0
                                           ? FINISH_META[f].dotColor
-                                          : 'rgba(255,255,255,0.2)',
+                                          : 'rgba(255,255,255,0.18)',
                                     }}
                                     title={FINISH_META[f].labelJa}
                                   />

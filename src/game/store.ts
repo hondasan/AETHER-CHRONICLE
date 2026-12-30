@@ -38,9 +38,9 @@ import { createOmegaPackIndex, SeededRng } from './rng';
 const SAVE_KEY = 'pack0001_save_v3';
 const OMEGA_ARCHIVE_KEY = 'pack0001_omega_archive_v1';
 
-function countBits5(mask: number): number {
+function countBits10(mask: number): number {
   let c = 0;
-  for (let b = 0; b < 5; b++) {
+  for (let b = 0; b < 10; b++) {
     if (mask & (1 << b)) c++;
   }
   return c;
@@ -54,7 +54,7 @@ function calcVariationsAndErrors(finishes: Record<number, number>): {
   let errors = 0;
   for (const key of Object.keys(finishes)) {
     const m = finishes[Number(key)] ?? 0;
-    variations += countBits5(m);
+    variations += countBits10(m);
     if (m & FINISH_BIT.ERROR) errors++;
   }
   return { variations, errors };

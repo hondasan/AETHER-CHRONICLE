@@ -120,7 +120,7 @@ export function EndingScreen() {
               <strong className="text-[#111315]">《{omegaCard.nameJa}》</strong>
               （<span className="font-mono-tech font-bold">0001 / 0001</span>）を掘り当て、
               永続「超ウルトラレア図鑑」に記録しました。
-              {!cleared && 'このまま残りの山や全50,000通りの収集を続けることもできます。'}
+              {!cleared && 'このまま残りの山や全100,000通りの収集を続けることもできます。'}
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-2 text-xs font-mono-tech">

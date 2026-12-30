@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CARD_CATALOG, CARD_MAP, CARDS_BY_CHAPTER, CARDS_BY_RARITY, OMEGA_CATALOG } from '../../data/cardCatalog';
+import { MYSTERY_LORE_OVERRIDES } from '../../data/mysteryLore';
 import { RARITY_META, type Rarity } from '../../types/card';
-import { OMEGA_CARD_ID, OMEGA_TOTAL_COUNT, TOTAL_CARDS } from '../../types/game';
+import { OMEGA_CARD_ID, OMEGA_TOTAL_COUNT, TOTAL_CARDS, TOTAL_FINISH_VARIATIONS } from '../../types/game';
 
 describe('CARD_CATALOG (10,000種・10章・9階層マスター整合性)', () => {
   it('総数がちょうど10,000種類であり、10章各1,000種、OMEGA図鑑が全11種で構成される', () => {
@@ -75,8 +76,12 @@ describe('CARD_CATALOG (10,000種・10章・9階層マスター整合性)', () =
     expect(oEn.size).toBe(11);
   });
 
-  it('全10,000種＋追加OMEGA10種が物語メタデータ（flavorJa/eraJa/sourceJa/secretNoteJa）を持ち、全10章が最初から抽選対象', () => {
+  it('全10,000種＋追加OMEGA10種が能力テキスト・版数・物語メタデータを持ち、全10章が最初から抽選対象', () => {
+    expect(TOTAL_FINISH_VARIATIONS).toBe(100_000);
     for (const c of [...CARD_CATALOG, ...OMEGA_CATALOG]) {
+      expect(c.abilityJa.trim().length, `Missing abilityJa: ${c.code}`).toBeGreaterThan(0);
+      expect(c.abilityKeywords.length, `Missing abilityKeywords: ${c.code}`).toBeGreaterThan(0);
+      expect(c.editionTag.trim().length, `Missing editionTag: ${c.code}`).toBeGreaterThan(0);
       expect(c.flavorJa.trim().length, `Missing flavorJa: ${c.code}`).toBeGreaterThan(0);
       expect(c.eraJa.trim().length, `Missing eraJa: ${c.code}`).toBeGreaterThan(0);
       expect(c.sourceJa.trim().length, `Missing sourceJa: ${c.code}`).toBeGreaterThan(0);
@@ -91,6 +96,28 @@ describe('CARD_CATALOG (10,000種・10章・9階層マスター整合性)', () =
     expect(cChapters.size).toBe(10);
     for (let ch = 1; ch <= 10; ch++) {
       expect(cChapters.has(ch)).toBe(true);
+    }
+  });
+
+  it('空白の100年（星暦4900〜4999年）が通常年表から欠落し、4大サブストーリー160断片が注入されている', () => {
+    const mysteryIds = Object.keys(MYSTERY_LORE_OVERRIDES).map(Number);
+    expect(mysteryIds.length).toBe(160);
+    const themeCounts: Record<string, number> = {};
+    for (const id of mysteryIds) {
+      const m = MYSTERY_LORE_OVERRIDES[id];
+      themeCounts[m.theme] = (themeCounts[m.theme] ?? 0) + 1;
+      const card = CARD_MAP.get(id);
+      expect(card, `Mystery card ${id} missing`).toBeDefined();
+      expect(card!.flavorJa).toBe(m.flavorJa);
+    }
+    expect(themeCounts.blank_century).toBe(40);
+    expect(themeCounts.ancient_weapon).toBe(40);
+    expect(themeCounts.truth_1000y).toBe(40);
+    expect(themeCounts.hidden_treasure).toBe(40);
+
+    // 通常の生成カードに具体的な「星暦 4900〜4999年」が存在しないこと（49□□年のみ）
+    for (const c of CARD_CATALOG) {
+      expect(c.eraJa).not.toMatch(/星暦 49[0-9]{2}年/);
     }
   });
 });

@@ -8,6 +8,8 @@ import {
   FLAVOR_SUBJECTS,
 } from './cardTemplates';
 import { buildOmegaCards, buildSpecialCards } from './specialCards';
+import { generateCardAbility } from './abilityTemplates';
+import { MYSTERY_LORE_OVERRIDES } from './mysteryLore';
 
 const ATTRIBUTES: Attribute[] = ['ABYSS', 'LUMINA', 'MACHINA', 'CALAMITY', 'ASTRAL'];
 const CATEGORIES: CardCategory[] = [
@@ -173,9 +175,9 @@ function build10000Catalog(): CardDefinition[] {
       const subjList = FLAVOR_SUBJECTS[attribute];
       const flavorSubj = subjList[Math.floor(rng() * subjList.length)];
       const flavorEnd = FLAVOR_ENDINGS[Math.floor(rng() * FLAVOR_ENDINGS.length)];
-      const flavorJa = `${flavorSubj}${flavorEnd}`;
+      let flavorJa = `${flavorSubj}${flavorEnd}`;
 
-      // 純粋ファンタジー年代記の考察メタデータ
+      // 純粋ファンタジー年代記の考察メタデータ（空白の100年: 星暦4900..4999年を実際に欠落）
       const chapterSources = [
         '',
         '創世回廊・第一石板',
@@ -197,10 +199,33 @@ function build10000Catalog(): CardDefinition[] {
         '「第十三章を閉じた鎖は、外からではなく内側から掛けられていた。」',
       ];
       const eraStart = (chapter - 1) * 950 + 40;
-      const eraYear = Math.min(9999, eraStart + Math.floor((slot / 1000) * 860));
-      const eraJa = `星暦 ${String(eraYear).padStart(4, '0')}年・${CHAPTER_META[chapter - 1].nameJa}`;
-      const sourceJa = chapterSources[chapter];
-      const secretNoteJa = secretFragments[(id + chapter) % secretFragments.length];
+      const rawYear = Math.min(9999, eraStart + Math.floor((slot / 1000) * 860));
+      // 空白の100年（4900〜4999年）を通常年表から欠落させる
+      const eraYear =
+        rawYear >= 4900 && rawYear <= 4999
+          ? rawYear < 4950
+            ? 4899 - (4949 - rawYear)
+            : 5000 + (rawYear - 4950)
+          : rawYear;
+      let eraJa = `星暦 ${String(eraYear).padStart(4, '0')}年・${CHAPTER_META[chapter - 1].nameJa}`;
+      let sourceJa = chapterSources[chapter];
+      let secretNoteJa = secretFragments[(id + chapter) % secretFragments.length];
+
+      // 4大サブストーリー（空白の100年/古代兵器/1000年前の真実/隠された財宝）の手書き断片を上書き適用
+      const mystery = MYSTERY_LORE_OVERRIDES[id];
+      if (mystery) {
+        flavorJa = mystery.flavorJa;
+        eraJa = mystery.eraJa;
+        sourceJa = mystery.sourceJa;
+        secretNoteJa = mystery.secretNoteJa;
+      }
+
+      const ability = generateCardAbility(attribute, category, rarity, rng);
+      const editionTags = ['1ST', '1ST', 'REV', 'ARC', 'EX'];
+      const editionTag =
+        rarity === 'SEC' || rarity === 'LR'
+          ? 'ARC'
+          : editionTags[(id + chapter) % editionTags.length];
       const bossId = chapter === 10 ? 10000 : chapter * 1000;
       const neighborId = slot < 999 ? id + 1 : id - 1;
       const crossChapterId = ((chapter % 9) + 1) * 1000;
@@ -237,6 +262,9 @@ function build10000Catalog(): CardDefinition[] {
         cost,
         atk,
         def,
+        abilityKeywords: ability.abilityKeywords,
+        abilityJa: ability.abilityJa,
+        editionTag,
         flavorJa,
         eraJa,
         sourceJa,
@@ -256,6 +284,9 @@ function build10000Catalog(): CardDefinition[] {
           accentColor: attrMeta.primary,
           secondaryColor: attrMeta.secondary,
           flipX: rng() > 0.5,
+          frameStyle: (id + chapter) % 5,
+          cornerOrnament: Math.floor(rng() * 4),
+          paperGrain: Number((0.18 + rng() * 0.25).toFixed(2)),
         },
       });
     }

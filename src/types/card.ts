@@ -1,15 +1,42 @@
 export type Rarity = 'C' | 'UC' | 'R' | 'SR' | 'SSR' | 'UR' | 'LR' | 'SEC' | 'OMEGA';
 
-export type CardFinish = 'NORMAL' | 'FOIL' | 'PRISM' | 'RELIEF' | 'ERROR';
+export type CardFinish =
+  | 'NORMAL'
+  | 'FOIL'
+  | 'SEPIA'
+  | 'NOIR'
+  | 'FULLART'
+  | 'PRISM'
+  | 'SEAL'
+  | 'RELIEF'
+  | 'AURORA'
+  | 'ERROR';
 
-export const FINISH_ORDER: CardFinish[] = ['NORMAL', 'FOIL', 'PRISM', 'RELIEF', 'ERROR'];
+export const FINISH_ORDER: CardFinish[] = [
+  'NORMAL',
+  'FOIL',
+  'SEPIA',
+  'NOIR',
+  'FULLART',
+  'PRISM',
+  'SEAL',
+  'RELIEF',
+  'AURORA',
+  'ERROR',
+];
 
+// 既存5種のビット位置(1,2,4,8,16)を不変のまま維持して後方互換性を確保
 export const FINISH_BIT: Record<CardFinish, number> = {
   NORMAL: 1,
   FOIL: 2,
   PRISM: 4,
   RELIEF: 8,
   ERROR: 16,
+  SEPIA: 32,
+  NOIR: 64,
+  FULLART: 128,
+  SEAL: 256,
+  AURORA: 512,
 };
 
 export const FINISH_META: Record<
@@ -35,7 +62,7 @@ export const FINISH_META: Record<
     bgColor: '#1e293b',
     borderColor: '#64748b',
     dotColor: '#94a3b8',
-    descriptionJa: '標準的なマット仕上げ仕様。',
+    descriptionJa: '標準的なマット紙面仕様。',
   },
   FOIL: {
     labelEn: 'FOIL',
@@ -48,38 +75,93 @@ export const FINISH_META: Record<
     dotColor: '#facc15',
     descriptionJa: '傾きで虹色に輝く基本ホロ仕様。',
   },
+  SEPIA: {
+    labelEn: 'SEPIA',
+    labelJa: '古文書セピア',
+    shortJa: '古文書',
+    priceMultiplier: 4.0,
+    color: '#fcd34d',
+    bgColor: '#3b2410',
+    borderColor: '#b45309',
+    dotColor: '#d97706',
+    descriptionJa: '羊皮紙グレインと退色インクで刷られた古記録仕様。',
+  },
+  NOIR: {
+    labelEn: 'NOIR',
+    labelJa: '銀塩モノクロ',
+    shortJa: '銀塩',
+    priceMultiplier: 6.0,
+    color: '#e2e8f0',
+    bgColor: '#18181b',
+    borderColor: '#a1a1aa',
+    dotColor: '#d4d4d8',
+    descriptionJa: '銀塩モノトーンに属性色のみを残した原画刷り仕様。',
+  },
+  FULLART: {
+    labelEn: 'FULLART',
+    labelJa: '拡張アート',
+    shortJa: '拡張',
+    priceMultiplier: 10.0,
+    color: '#a7f3d0',
+    bgColor: '#064e3b',
+    borderColor: '#10b981',
+    dotColor: '#34d399',
+    descriptionJa: '枠を外し全面イラストへ拡張した特別装丁。',
+  },
   PRISM: {
     labelEn: 'PRISM',
     labelJa: 'プリズム',
     shortJa: 'プリズム',
-    priceMultiplier: 8.0,
+    priceMultiplier: 12.0,
     color: '#67e8f9',
     bgColor: '#083344',
     borderColor: '#22d3ee',
     dotColor: '#22d3ee',
     descriptionJa: '高密度モザイク回折光を放つ希少加工。',
   },
+  SEAL: {
+    labelEn: 'SEAL',
+    labelJa: '金箔紋章刻印',
+    shortJa: '紋章箔',
+    priceMultiplier: 18.0,
+    color: '#fef08a',
+    bgColor: '#451a03',
+    borderColor: '#eab308',
+    dotColor: '#fbbf24',
+    descriptionJa: '属性×章の大型金箔エンブレムが刻印された特装版。',
+  },
   RELIEF: {
     labelEn: 'RELIEF',
     labelJa: 'レリーフ金箔',
     shortJa: 'レリーフ',
-    priceMultiplier: 25.0,
+    priceMultiplier: 30.0,
     color: '#f5d0fe',
     bgColor: '#3b0764',
     borderColor: '#e879f9',
     dotColor: '#e879f9',
-    descriptionJa: '重厚な金属エンボス凹凸と金箔反射の超希少仕様。',
+    descriptionJa: '重厚な金属エンボス凹凸と二重金箔反射の超希少仕様。',
+  },
+  AURORA: {
+    labelEn: 'AURORA',
+    labelJa: '虹彩エッチング',
+    shortJa: '虹彩',
+    priceMultiplier: 60.0,
+    color: '#99f6e4',
+    bgColor: '#0f172a',
+    borderColor: '#2dd4bf',
+    dotColor: '#2dd4bf',
+    descriptionJa: '極光カーテン回折と隠し星図エッチングが浮かぶ幻の加工。',
   },
   ERROR: {
     labelEn: 'ERROR',
     labelJa: 'エラーカード',
     shortJa: 'ERR',
-    priceMultiplier: 100.0,
+    priceMultiplier: 120.0,
     color: '#fda4af',
     bgColor: '#4c0519',
     borderColor: '#f43f5e',
     dotColor: '#f43f5e',
-    descriptionJa: '極稀に混入する印刷ズレ試刷り。禁書裏注釈が解読される。',
+    descriptionJa: '極稀に混入する印刷ズレ試刷り。余白に異記が残る。',
   },
 };
 
@@ -99,6 +181,9 @@ export interface CardArtStyle {
   accentColor: string;
   secondaryColor: string;
   flipX: boolean;
+  frameStyle: number;
+  cornerOrnament: number;
+  paperGrain: number;
 }
 
 export interface CardDefinition {
@@ -114,6 +199,9 @@ export interface CardDefinition {
   cost: number;
   atk: number | null;
   def: number | null;
+  abilityKeywords: string[];
+  abilityJa: string;
+  editionTag: string;
   flavorJa: string;
   eraJa: string;
   sourceJa: string;

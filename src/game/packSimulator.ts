@@ -50,6 +50,19 @@ export function rollRarity(rng: SeededRng, highSlot: boolean): Rarity {
   }
 }
 
+const FINISH_ROLL_ORDER: CardFinish[] = [
+  'ERROR',
+  'AURORA',
+  'RELIEF',
+  'SEAL',
+  'PRISM',
+  'FULLART',
+  'NOIR',
+  'SEPIA',
+  'FOIL',
+  'NORMAL',
+];
+
 export function rollFinish(
   rng: SeededRng,
   rarity: Rarity,
@@ -58,11 +71,11 @@ export function rollFinish(
 ): CardFinish {
   if (rarity === 'OMEGA') return 'RELIEF';
   const rates = getFinishRates(rarity, discoveredCount, upgrades);
-  const r = rng.next();
-  if (r < rates.ERROR) return 'ERROR';
-  if (r < rates.ERROR + rates.RELIEF) return 'RELIEF';
-  if (r < rates.ERROR + rates.RELIEF + rates.PRISM) return 'PRISM';
-  if (r < rates.ERROR + rates.RELIEF + rates.PRISM + rates.FOIL) return 'FOIL';
+  let r = rng.next();
+  for (const f of FINISH_ROLL_ORDER) {
+    r -= rates[f];
+    if (r <= 0) return f;
+  }
   return 'NORMAL';
 }
 
@@ -135,8 +148,10 @@ export function pullSinglePack(
       rarity === 'UR' ||
       rarity === 'LR' ||
       rarity === 'SEC' ||
-      finish === 'ERROR' ||
-      finish === 'RELIEF';
+      finish === 'SEAL' ||
+      finish === 'RELIEF' ||
+      finish === 'AURORA' ||
+      finish === 'ERROR';
     const shouldProtect = ctx.autoProtectSR && isHigh && (isNew || isNewFinish);
 
     cards.push({
@@ -299,7 +314,9 @@ export function simulatePackBatch(params: {
       allowToast &&
       notablePulls.length < 6 &&
       (finish === 'ERROR' ||
+        finish === 'AURORA' ||
         finish === 'RELIEF' ||
+        finish === 'SEAL' ||
         rarity === 'SEC' ||
         rarity === 'LR' ||
         rarity === 'UR' ||
@@ -376,38 +393,60 @@ export function simulatePackBatch(params: {
       remHighW -= w;
     }
 
-    // 厳格サンプリング：強制追加せず、確率に基づく適正な枚数のみ図鑑・加工へ記録
+    // 厳格サンプリング：全10種加工を確率に基づいて厳密配分し、一瞬でコンプさせない
     for (const r of NORMAL_RARITIES) {
       const count = rarityAdded[r];
       if (count <= 0) continue;
 
       const rates = getFinishRates(r, localDiscovered.size, upgrades);
-      const errCount = sampleBinomial(count, rates.ERROR, rng);
-      const relCount = sampleBinomial(Math.max(0, count - errCount), rates.RELIEF / Math.max(1e-6, 1 - rates.ERROR), rng);
-      const priCount = sampleBinomial(Math.max(0, count - errCount - relCount), rates.PRISM / Math.max(1e-6, 1 - rates.ERROR - rates.RELIEF), rng);
-      const foilCount = sampleBinomial(Math.max(0, count - errCount - relCount - priCount), rates.FOIL / Math.max(1e-6, 1 - rates.ERROR - rates.RELIEF - rates.PRISM), rng);
-      const normCount = Math.max(0, count - errCount - relCount - priCount - foilCount);
+      const finishCounts: Record<CardFinish, number> = {
+        NORMAL: 0,
+        FOIL: 0,
+        SEPIA: 0,
+        NOIR: 0,
+        FULLART: 0,
+        PRISM: 0,
+        SEAL: 0,
+        RELIEF: 0,
+        AURORA: 0,
+        ERROR: 0,
+      };
+      let remCount = count;
+      let remProb = 1.0;
+      for (let i = 0; i < FINISH_ROLL_ORDER.length; i++) {
+        const f = FINISH_ROLL_ORDER[i];
+        const fc =
+          i === FINISH_ROLL_ORDER.length - 1
+            ? remCount
+            : sampleBinomial(remCount, Math.min(1, rates[f] / Math.max(1e-7, remProb)), rng);
+        finishCounts[f] = fc;
+        remCount -= fc;
+        remProb -= rates[f];
+        if (fc > 0) {
+          moneyEarned += fc * computeCardSellPrice(r, f, localDiscovered.size, upgrades);
+        }
+      }
 
-      moneyEarned +=
-        normCount * computeCardSellPrice(r, 'NORMAL', localDiscovered.size, upgrades) +
-        foilCount * computeCardSellPrice(r, 'FOIL', localDiscovered.size, upgrades) +
-        priCount * computeCardSellPrice(r, 'PRISM', localDiscovered.size, upgrades) +
-        relCount * computeCardSellPrice(r, 'RELIEF', localDiscovered.size, upgrades) +
-        errCount * computeCardSellPrice(r, 'ERROR', localDiscovered.size, upgrades);
+      // レア加工優先サンプリング（各加工上限あり）
+      const sampleCaps: Array<[CardFinish, number, boolean]> = [
+        ['ERROR', 2, true],
+        ['AURORA', 2, true],
+        ['RELIEF', 3, true],
+        ['SEAL', 3, true],
+        ['PRISM', 3, true],
+        ['FULLART', 3, false],
+        ['NOIR', 3, false],
+        ['SEPIA', 4, false],
+      ];
+      for (const [f, lim, toast] of sampleCaps) {
+        const n = Math.min(finishCounts[f], lim);
+        for (let i = 0; i < n; i++) registerSampleCard(r, f, toast);
+      }
 
-      // レア加工・エラーは実際の出現数から優先的に記録（上限あり）
-      const sampleErr = Math.min(errCount, 3);
-      for (let i = 0; i < sampleErr; i++) registerSampleCard(r, 'ERROR', true);
-      const sampleRel = Math.min(relCount, 4);
-      for (let i = 0; i < sampleRel; i++) registerSampleCard(r, 'RELIEF', true);
-      const samplePri = Math.min(priCount, 5);
-      for (let i = 0; i < samplePri; i++) registerSampleCard(r, 'PRISM', true);
-
-      // 通常＆フォイルのサンプリング上限を抑え、一瞬でコンプさせない
       const cap =
-        r === 'SEC' ? 3 : r === 'LR' ? 4 : r === 'UR' ? 6 : r === 'SSR' ? 8 : r === 'SR' ? 10 : 14;
-      const sampleFoil = Math.min(foilCount, Math.ceil(cap * 0.45));
-      const sampleNorm = Math.min(normCount, cap - sampleFoil);
+        r === 'SEC' ? 3 : r === 'LR' ? 4 : r === 'UR' ? 5 : r === 'SSR' ? 6 : r === 'SR' ? 8 : 10;
+      const sampleFoil = Math.min(finishCounts.FOIL, Math.ceil(cap * 0.45));
+      const sampleNorm = Math.min(finishCounts.NORMAL, cap - sampleFoil);
       for (let i = 0; i < sampleFoil; i++) registerSampleCard(r, 'FOIL', true);
       for (let i = 0; i < sampleNorm; i++) registerSampleCard(r, 'NORMAL', false);
     }

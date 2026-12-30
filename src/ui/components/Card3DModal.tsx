@@ -66,9 +66,11 @@ export function Card3DModal() {
   const attr = ATTRIBUTE_META[card.attribute];
   const cat = CATEGORY_META[card.category];
   const isOmega = card.rarity === 'OMEGA';
-  const finishMask = isOmega ? 31 : discoveredFinishes[cardId] ?? 1;
+  const finishMask = isOmega ? 1023 : discoveredFinishes[cardId] ?? 1;
   const hasErrorUnlocked = isOmega || (finishMask & FINISH_BIT.ERROR) !== 0;
   const showMarginWhisper = isOmega || (activeFinish === 'ERROR' && hasErrorUnlocked);
+  const showStealthCrest =
+    isOmega || activeFinish === 'SEAL' || activeFinish === 'RELIEF' || activeFinish === 'AURORA';
   const count = isOmega ? (omegaArchive.collected[cardId]?.count ?? 0) : (countsByCard[cardId] ?? 0);
   const sellVal = computeCardSellPrice(card.rarity, activeFinish, discovered.length, upgrades);
 
@@ -88,12 +90,21 @@ export function Card3DModal() {
 
   const glareGradient =
     activeFinish === 'ERROR'
-      ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.8) 0%, rgba(244,63,94,0.48) 28%, rgba(56,189,248,0.32) 56%, transparent 88%)`
-      : activeFinish === 'RELIEF' || isOmega
-        ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(253,224,71,0.52) 26%, rgba(232,121,249,0.34) 52%, transparent 86%)`
-        : activeFinish === 'PRISM'
-          ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(103,232,249,0.52) 28%, rgba(192,132,252,0.4) 56%, transparent 88%)`
-          : `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(125,211,252,0.4) 24%, rgba(244,114,182,0.3) 48%, rgba(250,204,21,0.22) 68%, transparent 88%)`;
+      ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.82) 0%, rgba(244,63,94,0.48) 28%, rgba(56,189,248,0.32) 56%, transparent 88%)`
+      : activeFinish === 'AURORA'
+        ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(45,212,191,0.52) 26%, rgba(129,140,248,0.38) 54%, rgba(244,114,182,0.28) 74%, transparent 90%)`
+        : activeFinish === 'SEAL'
+          ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.9) 0%, rgba(250,204,21,0.56) 24%, rgba(180,83,9,0.28) 54%, transparent 86%)`
+          : activeFinish === 'SEPIA'
+            ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(254,243,199,0.75) 0%, rgba(217,119,6,0.32) 38%, transparent 82%)`
+            : activeFinish === 'NOIR'
+              ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.88) 0%, rgba(161,161,170,0.36) 36%, transparent 84%)`
+              : activeFinish === 'RELIEF' || isOmega
+                ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(253,224,71,0.52) 26%, rgba(232,121,249,0.34) 52%, transparent 86%)`
+                : activeFinish === 'PRISM'
+                  ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.92) 0%, rgba(103,232,249,0.52) 28%, rgba(192,132,252,0.4) 56%, transparent 88%)`
+                  : `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.85) 0%, rgba(125,211,252,0.4) 24%, rgba(244,114,182,0.3) 48%, rgba(250,204,21,0.22) 68%, transparent 88%)`;
+  const tiltIntensity = Math.min(1, Math.hypot(tilt.rx, tilt.ry) / 16);
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
@@ -149,10 +160,41 @@ export function Card3DModal() {
               <div
                 className="absolute inset-0 pointer-events-none mix-blend-screen"
                 style={{
-                  opacity: isOmega ? 0.62 : activeFinish === 'ERROR' ? 0.56 : 0.45,
+                  opacity: isOmega ? 0.62 : activeFinish === 'ERROR' || activeFinish === 'AURORA' ? 0.56 : 0.45,
                   background: glareGradient,
                 }}
               />
+            )}
+            {showStealthCrest && (
+              <svg
+                viewBox="0 0 100 140"
+                className="absolute inset-0 w-full h-full pointer-events-none mix-blend-screen transition-opacity duration-150"
+                style={{ opacity: 0.08 + tiltIntensity * 0.34 }}
+              >
+                <circle
+                  cx="50"
+                  cy="62"
+                  r="24"
+                  fill="none"
+                  stroke={activeFinish === 'AURORA' ? '#5eead4' : '#fde047'}
+                  strokeWidth="0.9"
+                />
+                <circle
+                  cx="50"
+                  cy="62"
+                  r="17"
+                  fill="none"
+                  stroke={activeFinish === 'AURORA' ? '#a5b4fc' : '#fef9c3'}
+                  strokeWidth="0.6"
+                  strokeDasharray="3 2"
+                />
+                <polygon
+                  points="50,36 72,62 50,88 28,62"
+                  fill="none"
+                  stroke={activeFinish === 'AURORA' ? '#99f6e4' : '#fde047'}
+                  strokeWidth="0.7"
+                />
+              </svg>
             )}
           </div>
           <div className="mt-2 text-center text-[10px] font-mono-tech text-neutral-400">
@@ -182,10 +224,30 @@ export function Card3DModal() {
           <h3 className="mt-2 text-xl sm:text-2xl font-black leading-tight">{card.nameJa}</h3>
           <div className="text-xs font-mono-tech text-amber-300 mt-0.5">{card.nameEn}</div>
 
-          <div className="mt-2.5 p-3 bg-white/5 border border-white/10 text-xs sm:text-sm text-neutral-200 leading-relaxed">
+          {/* 対戦TCG効果テキスト枠 */}
+          <div className="mt-2.5 p-2.5 bg-white/[0.06] border border-white/15 rounded-sm">
+            <div className="flex flex-wrap gap-1 mb-1.5">
+              {card.abilityKeywords.map((kw) => (
+                <span
+                  key={kw}
+                  className="px-1.5 py-0.5 text-[10px] font-black rounded-sm border"
+                  style={{
+                    backgroundColor: attr.dark,
+                    borderColor: attr.primary,
+                    color: '#f8fafc',
+                  }}
+                >
+                  {kw}
+                </span>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-100 leading-relaxed">{card.abilityJa}</p>
+          </div>
+
+          <div className="mt-2 p-2.5 bg-white/[0.03] border border-white/10 text-xs text-neutral-300 leading-relaxed italic">
             <p>{card.flavorJa}</p>
-            <div className="mt-2 text-right text-[10px] italic text-neutral-400">
-              — {card.eraJa}『{card.sourceJa}』
+            <div className="mt-1.5 text-right text-[10px] not-italic font-mono-tech text-neutral-400">
+              — {card.eraJa}『{card.sourceJa}』 • {card.editionTag}
             </div>
           </div>
 
@@ -219,14 +281,14 @@ export function Card3DModal() {
             </div>
           </div>
 
-          {/* 5種加工切替タブ */}
+          {/* 10種加工切替タブ */}
           {!isOmega && (
             <div className="mt-3">
               <div className="text-[10px] font-mono-tech text-neutral-400 mb-1 flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-yellow-400" />
-                加工バリエーション切替（所持済み）
+                加工バリエーション切替（全10種・所持済み）
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="grid grid-cols-5 gap-1">
                 {FINISH_ORDER.map((f) => {
                   const meta = FINISH_META[f];
                   const unlocked = (finishMask & FINISH_BIT[f]) !== 0;
@@ -237,7 +299,8 @@ export function Card3DModal() {
                       type="button"
                       disabled={!unlocked}
                       onClick={() => unlocked && setActiveFinish(f)}
-                      className={`px-2 py-1 text-[10px] font-bold border transition flex items-center gap-1 ${
+                      title={`${meta.labelJa} (×${meta.priceMultiplier})`}
+                      className={`px-1 py-1 text-[9px] sm:text-[10px] font-bold border transition flex items-center justify-center gap-0.5 truncate ${
                         active
                           ? 'bg-yellow-400 text-[#111315] border-yellow-300 cursor-pointer'
                           : unlocked
@@ -245,8 +308,8 @@ export function Card3DModal() {
                             : 'bg-black/40 text-neutral-600 border-neutral-800 cursor-not-allowed'
                       }`}
                     >
-                      {!unlocked && <Lock className="w-2.5 h-2.5" />}
-                      <span>{meta.shortJa}</span>
+                      {!unlocked && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                      <span className="truncate">{meta.shortJa}</span>
                     </button>
                   );
                 })}

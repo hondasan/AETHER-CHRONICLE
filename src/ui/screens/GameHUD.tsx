@@ -291,19 +291,12 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
                       {meta.label}
                     </span>
                     <div className="flex items-center gap-0.5 min-w-0">
-                      {card.finish === 'ERROR' && (
-                        <span className="text-[7px] font-black bg-rose-600 text-white px-0.5 leading-tight shrink-0">
-                          ERR
-                        </span>
-                      )}
-                      {card.finish === 'RELIEF' && (
-                        <span className="text-[7px] font-black bg-fuchsia-600 text-white px-0.5 leading-tight shrink-0">
-                          RLF
-                        </span>
-                      )}
-                      {card.finish === 'PRISM' && (
-                        <span className="text-[7px] font-black bg-cyan-600 text-white px-0.5 leading-tight shrink-0">
-                          PRM
+                      {card.finish !== 'NORMAL' && card.finish !== 'FOIL' && (
+                        <span
+                          className="text-[7px] font-black text-[#111315] px-0.5 leading-tight shrink-0 whitespace-nowrap rounded-[2px]"
+                          style={{ backgroundColor: FINISH_META[card.finish].color }}
+                        >
+                          {FINISH_META[card.finish].shortJa}
                         </span>
                       )}
                       {card.finish === 'FOIL' && (
@@ -328,7 +321,6 @@ export function GameHUD({ onGrabPack, onSellAll }: Props) {
             })}
           </div>
         )}
-        {(() => { void FINISH_META; return null; })()}
 
         {/* ガイドピル */}
         {hintText && activeDrawer === 'none' && (

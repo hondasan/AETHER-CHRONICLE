@@ -108,29 +108,65 @@ export function getFoilRateBonus(
   return bonus;
 }
 
+export type FinishRateMap = Record<CardFinish, number>;
+
 export function getFinishRates(
   rarity: Rarity,
   discoveredCount: number,
   upgrades: readonly UpgradeId[]
-): { ERROR: number; RELIEF: number; PRISM: number; FOIL: number; NORMAL: number } {
+): FinishRateMap {
   if (rarity === 'OMEGA') {
-    return { ERROR: 0, RELIEF: 1, PRISM: 0, FOIL: 0, NORMAL: 0 };
+    return {
+      NORMAL: 0,
+      FOIL: 0,
+      SEPIA: 0,
+      NOIR: 0,
+      FULLART: 0,
+      PRISM: 0,
+      SEAL: 0,
+      RELIEF: 1,
+      AURORA: 0,
+      ERROR: 0,
+    };
   }
   const meta = RARITY_META[rarity];
   const bonus = getFoilRateBonus(discoveredCount, upgrades);
 
-  const errorRate = Math.min(0.0012, 0.0005 + bonus * 0.0025);
-  const reliefRate = Math.min(0.18, meta.reliefRate + bonus * 0.12);
-  const prismRate = Math.min(0.28, meta.prismRate + bonus * 0.25);
-  const foilRate = Math.min(0.75, meta.foilRate + bonus * 0.65);
+  const errorRate = Math.min(0.0008, 0.00035 + bonus * 0.0014);
+  const auroraRate = Math.min(0.003, 0.0008 + bonus * 0.005);
+  const reliefRate = Math.min(0.08, meta.reliefRate * 0.55 + bonus * 0.05);
+  const sealRate = Math.min(0.09, meta.reliefRate * 0.9 + 0.0018 + bonus * 0.06);
+  const prismRate = Math.min(0.14, meta.prismRate * 0.65 + bonus * 0.12);
+  const fullArtRate = Math.min(0.14, meta.prismRate * 0.8 + 0.004 + bonus * 0.1);
+  const noirRate = Math.min(0.05, 0.008 + bonus * 0.04);
+  const sepiaRate = Math.min(0.07, 0.015 + bonus * 0.06);
+  const foilRate = Math.min(0.45, meta.foilRate * 0.72 + bonus * 0.4);
 
-  const used = Math.min(0.99, errorRate + reliefRate + prismRate + foilRate);
-  const scale = used < errorRate + reliefRate + prismRate + foilRate ? used / (errorRate + reliefRate + prismRate + foilRate) : 1;
-  const e = errorRate * scale;
-  const rl = reliefRate * scale;
-  const pr = prismRate * scale;
-  const f = foilRate * scale;
-  return { ERROR: e, RELIEF: rl, PRISM: pr, FOIL: f, NORMAL: Math.max(0, 1 - (e + rl + pr + f)) };
+  const sumSpecial =
+    errorRate +
+    auroraRate +
+    reliefRate +
+    sealRate +
+    prismRate +
+    fullArtRate +
+    noirRate +
+    sepiaRate +
+    foilRate;
+  const maxSpecial = 0.96;
+  const scale = sumSpecial > maxSpecial ? maxSpecial / sumSpecial : 1;
+
+  const ERROR = errorRate * scale;
+  const AURORA = auroraRate * scale;
+  const RELIEF = reliefRate * scale;
+  const SEAL = sealRate * scale;
+  const PRISM = prismRate * scale;
+  const FULLART = fullArtRate * scale;
+  const NOIR = noirRate * scale;
+  const SEPIA = sepiaRate * scale;
+  const FOIL = foilRate * scale;
+  const NORMAL = Math.max(0, 1 - (ERROR + AURORA + RELIEF + SEAL + PRISM + FULLART + NOIR + SEPIA + FOIL));
+
+  return { NORMAL, FOIL, SEPIA, NOIR, FULLART, PRISM, SEAL, RELIEF, AURORA, ERROR };
 }
 
 export function getEffectiveFoilRate(

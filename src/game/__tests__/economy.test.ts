@@ -5,11 +5,13 @@ import {
   computeFirstDiscoveryBonus,
   FOIL_PRICE_MULTIPLIER,
   FIRST_DISCOVERY_BONUS_MULTIPLIER,
+  getFinishRates,
   getMachineBulkCost,
   getMachineCost,
   getPriceMultiplier,
   getTotalPacksPerSecond,
 } from '../economy';
+import { FINISH_ORDER } from '../../types/card';
 import { formatYen, formatYenCompact } from '../../utils/format';
 
 describe('economy 計算ロジック & 設備10種 & 日本語金額フォーマット', () => {
@@ -20,22 +22,27 @@ describe('economy 計算ロジック & 設備10種 & 日本語金額フォーマ
     expect(getMachineCost('archive_reactor', 0)).toBe(26_000_000_000_000);
   });
 
-  it('5種加工倍率（NORMAL×1/FOIL×3/PRISM×8/RELIEF×25/ERROR×100）・初発見ボーナス+50%・新レアLR単価が正確に適用される', () => {
+  it('全10種加工倍率（×1〜×120）・確率合計1.0・初発見ボーナス+50%・新レアLR単価が正確に適用される', () => {
     expect(FIRST_DISCOVERY_BONUS_MULTIPLIER).toBe(0.5);
     const normal = computeCardSellPrice('LR', 'NORMAL', 0, []);
-    const foil = computeCardSellPrice('LR', 'FOIL', 0, []);
-    const prism = computeCardSellPrice('LR', 'PRISM', 0, []);
-    const relief = computeCardSellPrice('LR', 'RELIEF', 0, []);
-    const error = computeCardSellPrice('LR', 'ERROR', 0, []);
     expect(normal).toBe(55_000);
-    expect(foil).toBe(Math.floor(normal * FOIL_PRICE_MULTIPLIER));
-    expect(prism).toBe(normal * 8);
-    expect(relief).toBe(normal * 25);
-    expect(error).toBe(normal * 100);
-    expect(computeCardSellPrice('LR', true, 0, [])).toBe(foil);
-    expect(computeFirstDiscoveryBonus(foil)).toBe(
-      Math.floor(foil * FIRST_DISCOVERY_BONUS_MULTIPLIER)
+    expect(computeCardSellPrice('LR', 'FOIL', 0, [])).toBe(Math.floor(normal * FOIL_PRICE_MULTIPLIER));
+    expect(computeCardSellPrice('LR', 'SEPIA', 0, [])).toBe(normal * 4);
+    expect(computeCardSellPrice('LR', 'NOIR', 0, [])).toBe(normal * 6);
+    expect(computeCardSellPrice('LR', 'FULLART', 0, [])).toBe(normal * 10);
+    expect(computeCardSellPrice('LR', 'PRISM', 0, [])).toBe(normal * 12);
+    expect(computeCardSellPrice('LR', 'SEAL', 0, [])).toBe(normal * 18);
+    expect(computeCardSellPrice('LR', 'RELIEF', 0, [])).toBe(normal * 30);
+    expect(computeCardSellPrice('LR', 'AURORA', 0, [])).toBe(normal * 60);
+    expect(computeCardSellPrice('LR', 'ERROR', 0, [])).toBe(normal * 120);
+    expect(computeCardSellPrice('LR', true, 0, [])).toBe(normal * 3);
+    expect(computeFirstDiscoveryBonus(normal * 3)).toBe(
+      Math.floor(normal * 3 * FIRST_DISCOVERY_BONUS_MULTIPLIER)
     );
+
+    const rates = getFinishRates('SR', 1000, []);
+    const sum = FINISH_ORDER.reduce((acc, f) => acc + rates[f], 0);
+    expect(sum).toBeCloseTo(1.0, 6);
   });
 
   it('図鑑10,000種コンプ率ボーナスが最大 +200% (合計3.0倍) になる', () => {
